@@ -25,7 +25,11 @@ class Role:
 
 
 ROLES: list[Role] = [
+    # top to bottom: the untrusted edge first, then the WAN, then the inside
+    Role("external-router", "External router", "er", "external_router", 4),
+    Role("external-firewall", "External firewall", "ef", "external_firewall", 6),
     Role("wan-router", "WAN router", "wr", "wan_router", 10),
+    Role("internal-firewall", "Internal firewall", "if", "internal_firewall", 15),
     Role("core", "Core switch", "cs", "core_switch", 20),
     Role("distribution", "Distribution switch", "ds", "distribution_switch", 30),
     Role("access", "Access switch", "as", "access_switch", 40),

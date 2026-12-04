@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.2
+- Roles for the rest of the series' compact codes: external router (er), external firewall (ef)
+  and internal firewall (if). Arrange stacks them from the untrusted edge down: er, ef, wr, if,
+  core, distribution, access.
+
 ## 0.8.1
 - Role is a dropdown: the catalogue roles with their meaning, roles the intent uses, and Custom…
   for anything else. With several devices selected it shows Mixed roles until you pick one.

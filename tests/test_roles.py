@@ -13,6 +13,9 @@ def test_role_from_name():
     assert role_for_name("iedub01-ds01").role == "distribution"
     assert role_for_name("ieork01-as01").group == "access_switch"
     assert role_for_name("ieork01-wr01").group == "wan_router"
+    assert role_for_name("ieork01-er01").group == "external_router"
+    assert role_for_name("ieork01-ef01").role == "external-firewall"
+    assert role_for_name("ieork01-if02").role == "internal-firewall"
     assert role_for_name("ieork01-zz01") is None
     assert role_for_name("spine1") is None
 
@@ -22,3 +25,13 @@ def test_catalogue_is_consistent():
     assert len(roles) == len(set(roles))
     assert len(BY_CODE) == len([r for r in ROLES if r.code])
     assert {"role", "label", "code", "group", "tier"} <= set(catalogue()[0])
+
+
+def test_series_codes_are_all_known():
+    # the compact codes of the series' naming standard
+    assert set(BY_CODE) == {"er", "ef", "wr", "if", "cs", "ds", "as"}
+
+
+def test_tiers_go_from_edge_to_access():
+    tier = {r.code: r.tier for r in ROLES if r.code}
+    assert tier["er"] < tier["ef"] < tier["wr"] < tier["if"] < tier["cs"] < tier["ds"] < tier["as"]

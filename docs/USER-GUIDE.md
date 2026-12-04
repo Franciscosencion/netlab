@@ -77,7 +77,10 @@ Choose Custom… to type any other role.
 
 | Role | Meaning | Code in names | Ansible group |
 | --- | --- | --- | --- |
+| `external-router` | External router | `er` | `external_router` |
+| `external-firewall` | External firewall, facing an untrusted network such as the internet | `ef` | `external_firewall` |
 | `wan-router` | WAN router | `wr` | `wan_router` |
+| `internal-firewall` | Internal firewall | `if` | `internal_firewall` |
 | `core` | Core switch | `cs` | `core_switch` |
 | `distribution` | Distribution switch | `ds` | `distribution_switch` |
 | `access` | Access switch | `as` | `access_switch` |
