@@ -257,10 +257,84 @@ class BranchIntent(Strict):
         return self
 
 
+# ---------------------------------------------------------------- campus intent
+# Single-building campus with a collapsed core: an MLAG core pair is the gateway of every VLAN
+# (anycast, VARP), access switches uplink with one port-channel to both. OSPF area 0 joins the
+# core, the WAN routers and, with local internet, the external firewall. The WAN routers peer
+# eBGP with the MPLS provider and summarise in both directions; internet is local (er + ef,
+# default by iBGP to ef, type 5 into OSPF) or backhauled over the WAN.
+
+
+class CampusVlan(Strict):
+    id: int = Field(ge=2, le=4000)  # 4093/4094 are the core pair's MLAG VLANs
+    name: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
+    subnet: IPv4Network
+
+
+class CampusWan(Strict):
+    provider_asn: int = Field(64512, ge=1, le=4294967295)
+    # what the WAN routers put into OSPF for everything learned from the WAN
+    summary: IPv4Network = IPv4Network("10.64.0.0/10")
+    # lab only: prefixes the provider router announces, standing in for the DC and other sites
+    lab_prefixes: list[IPv4Network] = [IPv4Network("10.96.0.0/16"), IPv4Network("10.64.16.0/20")]
+
+
+class CampusIntent(Strict):
+    site_name: str
+    domain_name: str = "net.example.com"
+    mgmt_vrf: str = "mgmt"
+    ntp_servers: list[IPv4Address] = []
+    syslog_servers: list[IPv4Address] = []
+    dns_servers: list[IPv4Address] = []
+    site_block: IPv4Network  # the campus summary advertised to the WAN
+    loopbacks: IPv4Network  # one /32 per router, firewall and core switch
+    p2p: IPv4Network  # /31 per routed link
+    vlans: list[CampusVlan]
+    access_ports: AccessPorts
+    asn: int = Field(ge=1, le=4294967295)  # the campus WAN routers
+    wan: CampusWan = CampusWan()
+    internet: Literal["local", "backhaul"] = "local"
+    internet_asn: int = Field(65201, ge=1, le=4294967295)  # external firewall and router (iBGP)
+    # lab only: an address on the external router that stands in for the internet
+    internet_test_address: IPv4Address = IPv4Address("198.51.100.1")
+    virtual_mac: str = Field("00:1c:73:00:00:99", pattern=r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
+    core_role: str = "core"
+    access_role: str = "access"
+    wan_router_role: str = "wan-router"
+    firewall_role: str = "external-firewall"
+    internet_router_role: str = "external-router"
+    provider_role: str = "provider"
+
+    @model_validator(mode="after")
+    def _check(self):
+        for what, vals in (("VLAN id", [v.id for v in self.vlans]), ("VLAN name", [v.name for v in self.vlans])):
+            dup = sorted({str(x) for x in vals if vals.count(x) > 1})
+            if dup:
+                raise ValueError(f"duplicate {what}: {', '.join(dup)}")
+        ids = {v.id for v in self.vlans}
+        for name, vid in (("access_ports.vlan", self.access_ports.vlan), ("access_ports.voice_vlan", self.access_ports.voice_vlan)):
+            if vid is not None and vid not in ids:
+                raise ValueError(f"{name} {vid} is not one of the campus VLANs")
+        inside = [("loopbacks", self.loopbacks), ("p2p", self.p2p)] + [(f"VLAN {v.name}", v.subnet) for v in self.vlans]
+        for name, net in inside:
+            if not net.subnet_of(self.site_block):
+                raise ValueError(f"{name} {net} is outside site_block {self.site_block}")
+        for i, (a, na) in enumerate(inside):
+            for b, nb in inside[i + 1:]:
+                if na.overlaps(nb):
+                    raise ValueError(f"{a} {na} overlaps {b} {nb}")
+        if not self.site_block.subnet_of(self.wan.summary):
+            raise ValueError(f"site_block {self.site_block} should sit inside the WAN summary {self.wan.summary}")
+        if self.asn in (self.wan.provider_asn, self.internet_asn) or self.wan.provider_asn == self.internet_asn:
+            raise ValueError("asn, wan.provider_asn and internet_asn must all differ")
+        return self
+
+
 class IntentSpec(Strict):
     design: str
-    pools: Pools | None = None  # fabric intents; not used by a branch
+    pools: Pools | None = None  # fabric intents; not used by a branch or campus
     branch: BranchIntent | None = None
+    campus: CampusIntent | None = None
     underlay: Underlay = Underlay()
     overlay: Overlay = Overlay()
     networks: list[Network] = []  # overlay none: routed host ports
@@ -299,6 +373,16 @@ class FabricIntent(Strict):
     @model_validator(mode="after")
     def _check(self):
         spec = self.spec
+        if spec.branch is not None and spec.campus is not None:
+            raise ValueError("an intent is a branch or a campus, not both")
+        if spec.campus is not None:
+            if spec.overlay.type != "none" or spec.tenants or spec.networks:
+                raise ValueError("a campus intent has no overlay, tenants or networks: VLANs live in campus.vlans")
+            names = {v.name for v in spec.campus.vlans}
+            for att in spec.attachments:
+                if att.network not in names:
+                    raise ValueError(f"attachment {att.host}: unknown campus VLAN {att.network!r}")
+            return self
         if spec.branch is not None:
             if spec.overlay.type != "none" or spec.tenants or spec.networks:
                 raise ValueError("a branch intent has no overlay, tenants or networks: VLANs live in branch.vlans")
@@ -308,7 +392,7 @@ class FabricIntent(Strict):
                     raise ValueError(f"attachment {att.host}: unknown branch VLAN {att.network!r}")
             return self
         if spec.pools is None:
-            raise ValueError("pools is required (or a branch section for a branch site)")
+            raise ValueError("pools is required (or a branch or campus section)")
         names = [n.name for n in spec.networks]
         if len(names) != len(set(names)):
             raise ValueError("network names must be unique")

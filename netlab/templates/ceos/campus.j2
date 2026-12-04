@@ -1,0 +1,223 @@
+{# Campus device (collapsed core). One template, a section per kind; see netlab/campus.py. #}
+! {{ dev.name }} | {{ dev.site_name }} | campus | {{ dev.kind }}
+! Generated from the source of truth. Do not edit on the device.
+!
+hostname {{ dev.name }}
+dns domain {{ dev.domain_name }}
+!
+vrf instance {{ dev.mgmt_vrf }}
+!
+{% for server in dev.ntp_servers %}
+ntp server vrf {{ dev.mgmt_vrf }} {{ server }}
+{% endfor %}
+{% for server in dev.syslog_servers %}
+logging vrf {{ dev.mgmt_vrf }} host {{ server }}
+{% endfor %}
+{% for server in dev.dns_servers %}
+ip name-server vrf {{ dev.mgmt_vrf }} {{ server }}
+{% endfor %}
+!
+{% if dev.kind in ("core", "access") %}
+{% for v in dev.vlans %}
+vlan {{ v.id }}
+   name {{ v.name }}
+{% endfor %}
+{% if dev.kind == "core" %}
+vlan 4093
+   name mlag-l3-peering
+   trunk group mlagpeer
+vlan 4094
+   name mlag-peering
+   trunk group mlagpeer
+!
+no spanning-tree vlan-id 4093-4094
+{% endif %}
+!
+spanning-tree mode mstp
+{% if dev.kind == "core" %}
+spanning-tree mst 0 priority 4096
+{% endif %}
+!
+{% endif %}
+{% if dev.kind != "access" %}
+ip routing
+!
+{% endif %}
+{% if dev.kind == "core" %}
+ip virtual-router mac-address {{ dev.virtual_mac }}
+!
+{% endif %}
+{% if dev.loopback %}
+interface Loopback0
+   description router id
+   ip address {{ dev.loopback }}
+{% if dev.ospf %}
+   ip ospf area 0.0.0.0
+{% endif %}
+!
+{% endif %}
+{% for l in dev.test_loopbacks %}
+interface {{ l.name }}
+   description {{ l.description }}
+   ip address {{ l.ip }}
+!
+{% endfor %}
+{% for lag in dev.lags %}
+interface Port-Channel{{ lag.id }}
+   description {{ lag.description }}
+   switchport mode trunk
+{% if lag.id == 1000 %}
+   switchport trunk group mlagpeer
+{% else %}
+   switchport trunk allowed vlan {{ dev.vlan_list }}
+{% endif %}
+{% if lag.mlag %}
+   mlag {{ lag.mlag }}
+{% endif %}
+!
+{% for m in lag.members %}
+interface {{ m }}
+   description {{ lag.description }}
+   channel-group {{ lag.id }} mode active
+!
+{% endfor %}
+{% endfor %}
+{% for i in dev.user_ports %}
+interface {{ i.name }}
+   description {{ i.description }}
+   switchport trunk native vlan {{ dev.data_vlan }}
+{% if dev.voice_vlan %}
+   switchport phone vlan {{ dev.voice_vlan }}
+   switchport mode trunk phone
+{% else %}
+   switchport mode trunk
+{% endif %}
+   spanning-tree portfast
+   spanning-tree bpduguard enable
+!
+{% endfor %}
+{% for r in dev.routed %}
+interface {{ r.name }}
+   description {{ r.description }}
+   no switchport
+   ip address {{ r.ip }}
+{% if r.ospf %}
+   ip ospf network point-to-point
+   ip ospf area 0.0.0.0
+{% endif %}
+!
+{% endfor %}
+{% if dev.kind == "core" %}
+interface Vlan4094
+   description MLAG peering with {{ dev.mlag.peer_name }}
+   no autostate
+   ip address {{ dev.mlag.ip }}
+!
+interface Vlan4093
+   description L3 peering with {{ dev.mlag.peer_name }}
+   ip address {{ dev.mlag.l3_ip }}
+   ip ospf network point-to-point
+   ip ospf area 0.0.0.0
+!
+{% for v in dev.vlans %}
+interface Vlan{{ v.id }}
+   description {{ v.name }}
+   ip address {{ v.ip }}
+   ip virtual-router address {{ v.vip }}
+   ip ospf area 0.0.0.0
+!
+{% endfor %}
+mlag configuration
+   domain-id {{ dev.mlag.domain }}
+   local-interface Vlan4094
+   peer-address {{ dev.mlag.peer }}
+   peer-link Port-Channel1000
+!
+{% endif %}
+{% for a in dev.announce %}
+ip route {{ a.prefix }} Null0
+{% endfor %}
+{% if dev.announce %}
+!
+{% endif %}
+{% if dev.aggregate %}
+ip prefix-list PL-SITE seq 10 permit {{ dev.site_block }} le 32
+ip prefix-list PL-SITE-SUMMARY seq 10 permit {{ dev.site_block }}
+!
+route-map RM-OSPF-TO-BGP permit 10
+   match ip address prefix-list PL-SITE
+!
+route-map RM-SITE-SUMMARY-OUT permit 10
+   match ip address prefix-list PL-SITE-SUMMARY
+!
+{% endif %}
+{% if dev.kind == "wan-router" %}
+ip prefix-list PL-DEFAULT seq 10 permit 0.0.0.0/0
+!
+route-map RM-BGP-TO-OSPF deny 10
+   match ip address prefix-list PL-SITE
+route-map RM-BGP-TO-OSPF deny 20
+   match ip address prefix-list PL-DEFAULT
+route-map RM-BGP-TO-OSPF permit 30
+!
+{% endif %}
+{% if dev.ospf %}
+router ospf 1
+   router-id {{ dev.loopback.ip }}
+   passive-interface default
+{% for r in dev.routed if r.ospf %}
+   no passive-interface {{ r.name }}
+{% endfor %}
+{% if dev.kind == "core" %}
+   no passive-interface Vlan4093
+{% endif %}
+{% if dev.kind == "wan-router" %}
+   redistribute bgp route-map RM-BGP-TO-OSPF
+   summary-address {{ dev.summary_into_ospf }}
+{% endif %}
+{% if dev.default_originate %}
+   default-information originate
+{% endif %}
+   max-lsa 12000
+!
+{% endif %}
+{% if dev.bgp_asn %}
+router bgp {{ dev.bgp_asn }}
+   router-id {{ dev.loopback.ip if dev.loopback else dev.test_loopbacks[0].ip.split('/')[0] }}
+{% for n in dev.bgp %}
+   neighbor {{ n.ip }} remote-as {{ n.asn }}
+   neighbor {{ n.ip }} description {{ n.description }}
+{% if n.get('update_source') %}
+   neighbor {{ n.ip }} update-source {{ n.update_source }}
+{% endif %}
+{% if n.get('next_hop_self') %}
+   neighbor {{ n.ip }} next-hop-self
+{% endif %}
+{% if n.out_policy %}
+   neighbor {{ n.ip }} route-map RM-SITE-SUMMARY-OUT out
+{% endif %}
+{% endfor %}
+{% if dev.aggregate %}
+   redistribute ospf route-map RM-OSPF-TO-BGP
+   aggregate-address {{ dev.site_block }} summary-only
+{% endif %}
+{% for a in dev.announce %}
+   network {{ a.prefix }}
+{% endfor %}
+!
+{% endif %}
+! netlab lab access
+username {{ creds.username }} privilege 15 role network-admin secret {{ creds.password }}
+!
+service routing protocols model multi-agent
+!
+management api http-commands
+   no shutdown
+!
+{% if dev.internet %}
+ip name-server vrf default 1.1.1.1
+ip name-server vrf default 8.8.8.8
+ip route 0.0.0.0/0 {{ dev.mgmt_gateway }}
+!
+{% endif %}
+end

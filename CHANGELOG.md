@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0
+- Campus intent (collapsed core, single building): MLAG core pair with anycast gateways, access
+  switches on one port-channel to both cores, OSPF area 0, WAN routers with eBGP to the MPLS
+  provider and iBGP between them, BGP -> OSPF as one summary and the campus to the WAN as one
+  BGP summary. Internet local (external firewall and router, default by iBGP, type 5 into OSPF)
+  or backhauled over the WAN.
+- New starting point campus-iedub01, with a provider router standing in for MPLS and an
+  internet test address; `provider` role, exempt from the naming standard.
+- Configs tab summarises campus devices: loopback, BGP AS, links and gateways.
+
 ## 0.12.0
 - Naming check: `naming: series` in a design (the Series naming standard box on the Design tab)
   rejects switch and router names that are not `<site>-<code><nn>` with a known code, or whose

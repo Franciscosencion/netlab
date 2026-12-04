@@ -1,0 +1,40 @@
+apiVersion: netlab.io/v1
+kind: Design
+metadata:
+  name: campus-iedub01
+# Single-building campus, Dublin (iedub01), collapsed core. cs01/cs02 are an MLAG pair and the
+# gateway of every VLAN; each access switch has one port-channel to both. wr01/wr02 connect the
+# campus to the MPLS WAN, ef01/er01 give it local internet. mpls-pe stands in for the provider.
+naming: series   # switches and routers follow the series naming standard
+defaults:
+  ceos: {image: "ceos:4.36.3.2M"}
+nodes:
+  mpls-pe:      {platform: ceos, role: provider, ui: {x: 120, y: 20}}
+  iedub01-er01: {platform: ceos, role: external-router, ui: {x: 760, y: 20}}
+  iedub01-wr01: {platform: ceos, role: wan-router, ui: {x: 20, y: 160}}
+  iedub01-wr02: {platform: ceos, role: wan-router, ui: {x: 260, y: 160}}
+  iedub01-ef01: {platform: ceos, role: external-firewall, ui: {x: 760, y: 160}}
+  iedub01-cs01: {platform: ceos, role: core, ui: {x: 260, y: 320}}
+  iedub01-cs02: {platform: ceos, role: core, ui: {x: 520, y: 320}}
+  iedub01-as01: {platform: ceos, role: access, ui: {x: 260, y: 480}}
+  iedub01-as02: {platform: ceos, role: access, ui: {x: 520, y: 480}}
+  h1: {platform: linux, role: host, ui: {x: 260, y: 640}}
+  h2: {platform: linux, role: host, ui: {x: 520, y: 640}}
+links:
+  - [iedub01-cs01:eth1, iedub01-cs02:eth1]      # MLAG peer-link
+  - [iedub01-cs01:eth2, iedub01-cs02:eth2]
+  - [iedub01-as01:eth49, iedub01-cs01:eth3]     # access uplinks: one port-channel to both cores
+  - [iedub01-as01:eth50, iedub01-cs02:eth3]
+  - [iedub01-as02:eth49, iedub01-cs01:eth4]
+  - [iedub01-as02:eth50, iedub01-cs02:eth4]
+  - [iedub01-wr01:eth3, iedub01-cs01:eth5]      # routed, OSPF
+  - [iedub01-wr01:eth4, iedub01-cs02:eth5]
+  - [iedub01-wr02:eth3, iedub01-cs01:eth6]
+  - [iedub01-wr02:eth4, iedub01-cs02:eth6]
+  - [iedub01-ef01:eth3, iedub01-cs01:eth7]
+  - [iedub01-ef01:eth4, iedub01-cs02:eth7]
+  - [iedub01-ef01:eth1, iedub01-er01:eth1]      # iBGP, default route
+  - [iedub01-wr01:eth1, mpls-pe:eth1]           # eBGP to the MPLS provider
+  - [iedub01-wr02:eth1, mpls-pe:eth2]
+  - [iedub01-as01:eth1, h1:eth1]
+  - [iedub01-as02:eth1, h2:eth1]

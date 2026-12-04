@@ -739,7 +739,10 @@ async function doRender() {
   const td = v => `<td class="num">${v ?? ""}</td>`;
   const table = (heads, row) => names.length ? `<table><thead><tr>${heads.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>` +
     names.map(n => `<tr><td>${n}</td>${row(r.switches[n])}</tr>`).join("") + "</tbody></table>" : "";
-  $("#alloc").innerHTML = r.kind === "branch"
+  $("#alloc").innerHTML = r.kind === "campus"
+    ? table(["Device", "Role", "Loopback", "BGP AS", "Links and gateways"],
+        s => `<td>${s.role}</td>${td(s.loopback)}${td(s.bgp_asn)}${td((s.links || []).join("<br>"))}`)
+    : r.kind === "branch"
     ? table(["Device", "Role", "Side", "VRRP priority", "STP priority", "Gateways"],
         s => `<td>${s.role}</td>${td(s.side)}${td(s.vrrp_priority)}${td(s.stp_priority)}${td((s.gateways || []).join("<br>"))}`)
     : table(["Device", "Role", "ASN", "Loopback", "VTEP", "Ethernet segments"],

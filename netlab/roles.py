@@ -37,6 +37,7 @@ ROLES: list[Role] = [
     Role("leaf", "Leaf switch", "lf", "leaf", 40),
     Role("border-leaf", "Border leaf", "bl", "border_leaf", 40),
     Role("service-leaf", "Service leaf", "sl", "service_leaf", 40),
+    Role("provider", "Provider router (lab)", None, "provider", 2),
     Role("host", "Host", None, "hosts", 90),
 ]
 
@@ -68,7 +69,7 @@ def naming_problems(nodes: dict[str, tuple[str, str]]) -> list[str]:
     problems = []
     for name in sorted(nodes):
         platform, role = nodes[name]
-        if platform == "linux":
+        if platform == "linux" or role == "provider":  # endpoints and lab stand-ins are not site devices
             continue
         parts = parse_name(name)
         if parts is None:

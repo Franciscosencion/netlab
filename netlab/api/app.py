@@ -292,6 +292,12 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
         return JSONResponse({"revision": store.save_intent(name, text)})
 
     def summary(s) -> dict:
+        if getattr(s, "template", "main") == "campus":
+            return {"role": s.role, "loopback": str(s.loopback) if s.loopback else "",
+                    "bgp_asn": s.bgp_asn or "",
+                    "links": [f"{r.name} {r.ip}{' OSPF' if r.ospf else ''}" for r in s.routed]
+                    + [f"Po{l.id} {l.description}" for l in s.lags]
+                    + [f"Vlan{v.id} {v.ip} (gateway {v.vip})" for v in s.vlans if v.ip]}
         if getattr(s, "template", "main") == "branch":
             return {"role": s.role, "side": s.side, "vrrp_priority": s.vrrp_priority,
                     "stp_priority": s.stp_priority,
@@ -310,7 +316,8 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
             "allocations": result.allocations.as_dict(),
             "configs": render_configs(result),
             "topology": yaml.safe_dump(clab_topology(result), sort_keys=False, width=120),
-            "kind": "branch" if result.intent.spec.branch is not None else "fabric",
+            "kind": "branch" if result.intent.spec.branch is not None
+                    else "campus" if result.intent.spec.campus is not None else "fabric",
             "switches": {n: summary(s) for n, s in result.switches.items()},
         })
 

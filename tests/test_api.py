@@ -177,3 +177,12 @@ async def test_branch_example_renders_and_deploys(client, tmp_path):
     assert job["state"] == "succeeded", job
     cfgs = list(tmp_path.rglob("ieork01-wr02.cfg"))
     assert cfgs and "vrrp 1 priority-level 100" in cfgs[0].read_text()
+
+
+@pytest.mark.anyio
+async def test_campus_example_renders(client):
+    await client.post("/api/labs", {"name": "iedub01", "example": "campus-iedub01"})
+    st, r = await client.post("/api/labs/iedub01/render")
+    assert st == 200 and r["ok"] and r["kind"] == "campus"
+    assert r["switches"]["iedub01-wr01"]["bgp_asn"] == 65101
+    assert "Po1000 MLAG peer-link" in r["switches"]["iedub01-cs01"]["links"]

@@ -268,6 +268,9 @@ def allocate(design: Design, intent: FabricIntent) -> Allocations:
 
 
 def resolve(design: Design, intent: FabricIntent) -> Result:
+    if intent.spec.campus is not None:
+        from .campus import resolve_campus  # collapsed-core campus: its own model, like a branch
+        return resolve_campus(design, intent)
     if intent.spec.branch is not None:
         from .branch import resolve_branch  # branch sites have their own, much smaller, model
         return resolve_branch(design, intent)

@@ -114,6 +114,30 @@ Links between a WAN router and an access switch become trunks carrying every VLA
 ports cabled to a host become user ports. Attached hosts get their address and routes to the rest
 of their VRF through the VRRP address.
 
+## Campus sites
+
+Start a new lab from **campus-iedub01** for a single-building campus with a collapsed core:
+
+- **Core pair** (`core`): an MLAG pair, and the anycast gateway (VARP) of every VLAN. The
+  gateway is host .1, the core switches .2 and .3. Links between the two form the peer-link.
+- **Access switches** (`access`): one LACP port-channel to both cores; ports cabled to hosts
+  are user ports, data untagged and voice tagged.
+- **WAN routers** (`wan-router`): OSPF area 0 to the core, eBGP to the MPLS provider, iBGP
+  between them over loopbacks. Routes from the WAN enter OSPF as one summary (`wan.summary`); the
+  campus goes to the WAN as one BGP summary (`site_block`). The core does not summarise.
+- **Internet**, `internet: local`: the external firewall (`external-firewall`) runs OSPF to the
+  core and iBGP to the external router (`external-router`), which sends it a default route; the
+  firewall puts the default into OSPF as a type 5 external. `internet: backhaul`: no firewall or
+  external router; the default comes over the WAN and the WAN routers put it into OSPF.
+- **Lab stand-ins**: a `provider` router plays the MPLS provider and announces
+  `wan.lab_prefixes` (the DC and another site); the external router holds the internet test
+  address, 198.51.100.1 (on the provider when backhauled). Test hosts get routes to both through
+  the gateway.
+
+Key intent fields: `site_block`, `loopbacks`, `p2p` (all inside the site block), `vlans` (id,
+name, subnet), `access_ports`, `asn` (WAN routers), `wan` (`provider_asn`, `summary`,
+`lab_prefixes`), `internet`, `internet_asn` (firewall and external router).
+
 ## Roles
 
 A device's role decides its tier when you press Arrange, its Ansible group, and, for switches in
@@ -129,6 +153,7 @@ Choose Custom… to type any other role.
 | `core` | Core switch | `cs` | `core_switch` |
 | `distribution` | Distribution switch | `ds` | `distribution_switch` |
 | `access` | Access switch | `as` | `access_switch` |
+| `provider` | Provider router, a lab stand-in (exempt from the naming standard) | | `provider` |
 | `spine` | Spine switch | `sp` | `spine` |
 | `leaf` | Leaf switch | `lf` | `leaf` |
 | `border-leaf` | Border leaf | `bl` | `border_leaf` |

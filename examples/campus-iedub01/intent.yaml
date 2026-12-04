@@ -1,0 +1,31 @@
+apiVersion: netlab.io/v1
+kind: FabricIntent
+metadata:
+  name: campus-iedub01
+spec:
+  design: campus-iedub01
+  campus:
+    site_name: Dublin
+    domain_name: net.example.com
+    ntp_servers: [10.0.0.11, 10.0.0.12]
+    syslog_servers: [10.0.0.21]
+    dns_servers: [10.0.0.31, 10.0.0.32]
+    site_block: 10.65.0.0/16        # advertised to the WAN as one summary
+    loopbacks: 10.65.255.0/24
+    p2p: 10.65.254.0/24
+    vlans:                          # gateway .1 (anycast), cs01 .2, cs02 .3
+      - {id: 10, name: corp-users, subnet: 10.65.0.0/23}
+      - {id: 20, name: corp-voice, subnet: 10.65.2.0/24}
+      - {id: 30, name: iot, subnet: 10.65.3.0/24}
+      - {id: 99, name: infra, subnet: 10.65.4.0/24}
+    access_ports: {vlan: 10, voice_vlan: 20}
+    asn: 65101                      # WAN routers
+    wan:
+      provider_asn: 64512
+      summary: 10.64.0.0/10         # everything learned from the WAN, into OSPF
+      lab_prefixes: [10.96.0.0/16, 10.64.16.0/20]   # the DC (iedub02) and Cork, announced by mpls-pe
+    internet: local                 # local: er + ef; backhaul: default route over the WAN
+    internet_asn: 65201             # ef01 and er01, iBGP
+  attachments:
+    - {host: h1, network: corp-users, ip: 10.65.0.101/23}
+    - {host: h2, network: corp-users, ip: 10.65.0.102/23}
