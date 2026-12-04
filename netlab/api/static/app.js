@@ -42,7 +42,8 @@ function storageSet(k, v) { try { localStorage.setItem(k, v); } catch { /* priva
 
 function detailText(d) {
   if (typeof d === "string") return d;
-  return d.loc ? `${d.loc}: ${d.msg}` : d.msg;
+  const msg = String(d.msg).replace(/^Value error, /, "");  // pydantic's prefix says nothing to a reader
+  return d.loc ? `${d.loc}: ${msg}` : msg;
 }
 
 function setMsg(el, text, kind = "") { el.textContent = text; el.className = "msg " + kind; }
@@ -92,6 +93,7 @@ async function openLab(name) {
   $("#intent-text").value = data.intent_yaml;
   $("#intent-errors").innerHTML = ""; setMsg($("#intent-msg"), "");
   autoPlace();
+  $("#naming-series").checked = S.design.naming === "series";
   drawCanvas(); drawInspector();
   designFitted = false;
   if (S.view === "design") requestAnimationFrame(() => { designVP.fit(nodeNames()); designFitted = true; });
@@ -586,6 +588,8 @@ function renameNode(old, name) {
   S.sel = new Set([name]);
   markDirty(); drawCanvas(); drawInspector();
   if (changedRole) setMsg($("#i-msg"), `Role set to ${byName.role} from the name (${byName.code}).`, "good");
+  else if (S.design.naming === "series" && S.design.nodes[name].platform !== "linux" && !byName)
+    setMsg($("#i-msg"), "The series naming standard is on: use <site>-<code><nn>, such as ieork01-as01.", "bad");
 }
 
 function removeSelected() {
@@ -645,10 +649,29 @@ async function saveDesign() {
     updateDesignButtons();
     setMsg($("#design-msg"), `Saved as revision ${r.revision}`, "good");
   } catch (e) {
-    setMsg($("#design-msg"), [e.message, ...e.details.map(detailText)].join(". "), "bad");
+    setMsg($("#design-msg"), e.details.length ? e.details.map(detailText).join(". ") : e.message, "bad");
   }
 }
 $("#save-design").addEventListener("click", saveDesign);
+$("#naming-series").addEventListener("change", e => {
+  if (!S.design) return;
+  S.design.naming = e.target.checked ? "series" : "free";
+  markDirty(); drawInspector();
+  const bad = namingProblems();
+  setMsg($("#design-msg"), !e.target.checked ? "" : bad.length
+    ? `${bad.length} device${bad.length > 1 ? "s don't" : " doesn't"} follow the standard: ${bad.join(", ")}. Saving will list why.`
+    : "All switches and routers follow the standard.", bad.length ? "bad" : "good");
+});
+
+// Switches and routers whose name breaks the series standard (the server gives the reasons)
+function namingProblems() {
+  return nodeNames().filter(n => {
+    const nd = S.design.nodes[n];
+    if (nd.platform === "linux") return false;
+    const c = roleForName(n);
+    return !c || c.role !== nd.role;
+  });
+}
 
 // ---------------------------------------------------------------- intent
 

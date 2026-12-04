@@ -59,6 +59,8 @@ class Design(Strict):
     metadata: Metadata
     defaults: dict[str, PlatformDefaults] = {}
     mgmt_gateway: IPv4Address = IPv4Address("172.20.20.1")  # containerlab management network
+    # "series": switches and routers follow the Network Infrastructure Design naming standard
+    naming: Literal["free", "series"] = "free"
     nodes: dict[str, NodeDef]
     links: list[Link]
 
@@ -75,6 +77,15 @@ class Design(Strict):
             else:
                 out.append(item)
         return out
+
+    @model_validator(mode="after")
+    def _naming(self):
+        if self.naming == "series":
+            from .roles import naming_problems
+            problems = naming_problems({n: (nd.platform, nd.role) for n, nd in self.nodes.items()})
+            if problems:
+                raise ValueError("naming standard: " + "; ".join(problems))
+        return self
 
     @model_validator(mode="after")
     def _check(self):

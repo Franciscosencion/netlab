@@ -6,6 +6,7 @@ metadata:
 # Part 1 (automation/inventory/group_vars/branch_medium.yml). Deploy it from its intent, or
 # with Configuration "None" and configure it with the series' playbooks: both give the same result.
 # h1 and h2 are test hosts on the first user access port of each access switch.
+naming: series   # switches and routers follow the series naming standard
 defaults:
   ceos: {image: "ceos:4.36.3.2M"}
 nodes:

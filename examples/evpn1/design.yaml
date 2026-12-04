@@ -2,6 +2,7 @@ apiVersion: netlab.io/v1
 kind: Design
 metadata:
   name: evpn1
+naming: series   # switches and routers follow the series naming standard
 defaults:
   ceos: {image: "ceos:4.36.3.2M"}
 nodes:

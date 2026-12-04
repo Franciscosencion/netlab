@@ -140,6 +140,14 @@ the role from their code when you rename a device, and put the device in a `site
 the Ansible inventory. The roles and groups match the automation example of the Network
 Infrastructure Design series, so its playbooks find devices where they expect them.
 
+### Naming standard
+
+Tick **Series naming standard** on the Design tab, or set `naming: series` in `design.yaml`, to
+hold the lab to the series' compact standard. Saving then checks every switch and router: its
+name must be `<site>-<code><nn>`, the code must be one of the codes above, and its role must be
+the role of that code (`ieork01-as01` must be `access`). Each problem is listed. Linux hosts are
+endpoints and keep any name. The branch and data center starting points have the standard on.
+
 Intent mode needs every switch role in `pools.asn`; campus roles are for bare labs until campus
 intents exist.
 

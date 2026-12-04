@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+- Naming check: `naming: series` in a design (the Series naming standard box on the Design tab)
+  rejects switch and router names that are not `<site>-<code><nn>` with a known code, or whose
+  role is not the role of their code, and lists each problem. Off by default; Linux hosts exempt.
+- Renaming a device to a non-standard name warns at once while the standard is on.
+- The branch and data center starting points have the standard on.
+- Design save errors read without the validator's "Value error" prefix.
+
 ## 0.11.0
 - Data center roles get the series' compact codes: spine (sp), leaf (lf), and new border leaf
   (bl) and service leaf (sl), each with its Ansible group.

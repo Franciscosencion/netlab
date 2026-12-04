@@ -43,3 +43,32 @@ def test_data_center_codes():
     assert role_for_name("iedub02-lf04").group == "leaf"
     assert role_for_name("iedub02-bl01").role == "border-leaf"
     assert role_for_name("iedub02-sl01").group == "service_leaf"
+
+
+def test_naming_problems():
+    from netlab.roles import naming_problems
+    ok = {"ieork01-wr01": ("ceos", "wan-router"), "iedub02-lf01": ("ceos", "leaf"), "h1": ("linux", "host")}
+    assert naming_problems(ok) == []
+    bad = naming_problems({
+        "leaf1": ("ceos", "leaf"),                 # not compact
+        "ieork01-zz01": ("ceos", "access"),        # unknown code
+        "ieork01-as01": ("ceos", "core"),          # code and role disagree
+        "web": ("linux", "host"),                  # hosts are not checked
+    })
+    assert len(bad) == 3
+    assert "ieork01-as01: 'as' is the code of access, but the role is core" in bad
+    assert any(p.startswith("leaf1 is not <site>-<code><nn>") for p in bad)
+    assert any("'zz' is not a role code" in p for p in bad)
+
+
+def test_design_with_series_naming():
+    import pytest
+    from netlab.models import Design
+    base = {"metadata": {"name": "x"}, "naming": "series", "links": [],
+            "nodes": {"ieork01-wr01": {"platform": "ceos", "role": "wan-router"}, "h1": {"platform": "linux", "role": "host"}}}
+    assert Design.model_validate(base).naming == "series"
+    base["nodes"]["spine1"] = {"platform": "ceos", "role": "spine"}
+    with pytest.raises(ValueError, match="naming standard: spine1 is not"):
+        Design.model_validate(base)
+    base["naming"] = "free"
+    Design.model_validate(base)  # off by default: any name

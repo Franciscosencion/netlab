@@ -57,3 +57,26 @@ def role_for_name(name: str) -> Role | None:
 
 def catalogue() -> list[dict]:
     return [asdict(r) for r in ROLES]
+
+
+def naming_problems(nodes: dict[str, tuple[str, str]]) -> list[str]:
+    """Devices that break the series' compact naming standard, given {name: (platform, role)}.
+
+    Switches and routers must be named <site>-<code><nn> with a known code, and their role
+    must be the role of that code. Linux hosts are endpoints and are not checked.
+    """
+    problems = []
+    for name in sorted(nodes):
+        platform, role = nodes[name]
+        if platform == "linux":
+            continue
+        parts = parse_name(name)
+        if parts is None:
+            problems.append(f"{name} is not <site>-<code><nn>, such as ieork01-wr01")
+            continue
+        r = BY_CODE.get(parts["code"])
+        if r is None:
+            problems.append(f"{name}: '{parts['code']}' is not a role code ({', '.join(sorted(BY_CODE))})")
+        elif role != r.role:
+            problems.append(f"{name}: '{parts['code']}' is the code of {r.role}, but the role is {role}")
+    return problems
