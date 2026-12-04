@@ -1,0 +1,205 @@
+# netlab user guide
+
+netlab separates **what exists** from **what it should do**:
+
+| | Design | Intent |
+| --- | --- | --- |
+| Answers | Which devices, which images, how they are cabled | Addressing, ASNs, underlay, overlay, tenants, which host joins which network |
+| Edited in | Design tab (canvas) | Intent tab (YAML) |
+| Vendor-specific | Yes: platform, image, interface names | No |
+| File | `design.yaml` | `intent.yaml` |
+
+The engine combines both into one model per device, renders native configs, and writes a
+containerlab topology that runs on Clabernetes (Kubernetes) or plain Docker.
+
+## The web UI
+
+| Tab | What you do there |
+| --- | --- |
+| **Design** | Add devices, cable them, set role, image and internet access, arrange the drawing |
+| **Intent** | Edit the intent YAML; errors point at the exact field |
+| **Configs** | Generated config per device, addresses/ASNs/Ethernet segments table, checks, the lab file |
+| **Lab** | Deploy, redeploy, destroy; device state; job log; SSH access from Windows |
+| **Topology** | The running lab; click a device for a terminal |
+
+The theme picker (top right) switches between Light, Charcoal and Dark brown.
+
+### Design canvas
+
+| Action | How |
+| --- | --- |
+| Add a device | Arista cEOS / Cisco XRd / Linux host buttons |
+| Cable two devices | **Connect**, then click two devices (two clicks per cable; press Connect again to stop). The next free port on each side is used; change it in the side panel. |
+| Select | Click. Add or remove with Shift-click or Ctrl-click. Drag a box on empty canvas. Ctrl+A selects all. Escape clears. |
+| Move | Drag a device; every selected device moves with it |
+| Edit several | With several selected, the side panel sets Role and Internet access for all of them, or removes them |
+| Zoom | Mouse wheel, the − / + buttons, or + and - keys. Click the percentage for 100%, **Fit** to see everything |
+| Pan | Hold Space (or the middle mouse button) and drag |
+| Arrange | Lays devices out in tiers: roles in `pools.asn` order, hosts at the bottom under their leaves |
+| Delete | Delete key removes the selected devices or link |
+| Save | **Save design** or Ctrl+S. Nothing reaches the server until you save. |
+
+Cable colours: blue between switches (fabric), amber between a switch and a host (access).
+A globe on a device means internet access is on.
+
+### Topology and terminals
+
+Click a running device to open a terminal: the EOS CLI on cEOS, a shell on Linux hosts. Each
+click opens a new tab, so `leaf1`, `leaf1 (2)` are separate sessions. **Pop out** moves the active
+session into its own window; **Reconnect** opens a fresh session. **Dock bottom / Dock right**
+moves the terminal panel; drag the divider to resize. Dock position and size are remembered in
+this browser. Wheel zooms the topology, dragging empty space pans it.
+
+### Lab tab
+
+- **Deploy** renders the saved design and intent and runs `containerlab deploy --reconfigure`.
+  Once deployed, the button reads **Redeploy** and asks first: redeploying restarts every device.
+- **Destroy** runs `containerlab destroy --cleanup`. On Clabernetes netlab then waits for the
+  lab's namespace to disappear; if anything lingers it removes the Topology first (so Clabernetes
+  stops rebuilding devices), then the devices and the namespace, and logs what it did.
+- The note under the buttons warns when saved changes are not deployed yet.
+- **SSH access** gives every device a localhost port; see [INSTALL.md step 10](INSTALL.md#10-ssh-from-windows).
+
+## Design reference (`design.yaml`)
+
+```yaml
+apiVersion: netlab.io/v1
+kind: Design
+metadata:
+  name: dc1                    # lowercase, digits, '-'; max 59 characters
+defaults:
+  ceos: {image: "ceos:4.36.3.2M"}   # per-platform default image
+mgmt_gateway: 172.20.20.1      # optional; containerlab management gateway
+nodes:
+  spine1: {platform: ceos, role: spine}
+  leaf1:  {platform: ceos, role: leaf, image: "ceos:4.36.3.2M"}
+  h1:     {platform: linux, role: host, internet: true}
+links:
+  - [spine1:eth1, leaf1:eth1]
+  - [leaf1:eth10, h1:eth1]
+```
+
+| Field | Meaning |
+| --- | --- |
+| `platform` | `ceos`, `xrd` (drawn and deployed, configs not generated yet) or `linux` |
+| `role` | Joins the design to the intent. Switch roles must appear in `pools.asn`. |
+| `image` | Overrides the platform default for this device |
+| `internet` | Default `false`. See [Internet access](#internet-access). |
+| `ui` | Canvas position, written by the UI |
+| `links` | `node:interface` pairs, containerlab names (`eth1` on cEOS and Linux, `Gi0-0-0-0` on XRd). Each port can carry one link. |
+
+## Intent reference (`intent.yaml`)
+
+```yaml
+apiVersion: netlab.io/v1
+kind: FabricIntent
+metadata:
+  name: dc1
+spec:
+  design: dc1                       # must equal the design's metadata.name
+  pools:
+    loopback: 10.0.0.0/24           # Loopback0: router ID, EVPN peering
+    vtep: 10.0.1.0/24               # Loopback1 on VTEPs (evpn-vxlan only)
+    p2p: 10.255.0.0/22              # one /31 per fabric link
+    asn:                            # order = tier order, top first
+      spine: 65000                  # one ASN shared by the role
+      leaf: 65101-65199             # a range: one ASN per device
+  underlay:
+    protocol: ebgp
+    maximum_paths: 4
+    fabric_mtu: 9000
+  overlay:
+    type: evpn-vxlan                # or: none
+    vtep_roles: [leaf]              # default: last role in pools.asn
+    route_server_roles: [spine]     # default: first role in pools.asn
+    anycast_mac: "00:1c:73:00:00:99"
+  tenants:
+    - name: blue
+      l3vni: 50001
+      networks:
+        - {name: web, vlan: 10, l2vni: 10010, prefix: 192.168.10.0/24, gateway: 192.168.10.1}
+  attachments:
+    - {host: h1, network: blue/web, ip: 192.168.10.11/24}
+    - {host: h2, network: blue/web, ip: 192.168.10.12/24, lag_id: 20}
+```
+
+### Overlay `none` (routed host ports)
+
+Use top-level `networks` instead of `tenants`:
+
+```yaml
+  overlay: {type: none}
+  networks:
+    - {name: h1-net, prefix: 192.168.10.0/24, gateway: 192.168.10.1}
+  attachments:
+    - {host: h1, network: h1-net, ip: 192.168.10.11/24}
+```
+
+The leaf port facing the host becomes a routed interface with the gateway address, and the
+prefix is advertised in BGP. Each network can be attached once per leaf.
+
+### Overlay `evpn-vxlan`
+
+- Every VTEP peers in eBGP (multihop, Loopback0) with every route server; route servers keep
+  the next hop unchanged.
+- Every VTEP gets every tenant: VLANs, SVIs with the anycast gateway, VRFs, VLAN-to-VNI and
+  VRF-to-VNI mappings, symmetric IRB.
+- RD is `router-id:VNI`; route target is `VNI:VNI` for both L2 and L3 VNIs.
+- Hosts are named `tenant/network` in attachments. Hosts only get routes to other networks of
+  their own tenant: tenants are isolated by design.
+- Checks: VLAN IDs, VNIs (L2 and L3 together) and tenant names must be unique; `pools.vtep` is
+  required; overlay roles must exist in `pools.asn`.
+
+### Multihoming
+
+Cable a host to **two or more different leaves** and it becomes an all-active EVPN Ethernet
+Segment. Nothing extra goes in the intent.
+
+| Per multihomed host | Value |
+| --- | --- |
+| Port-Channel on each of its leaves | 10, 11, 12 … in host-name order, or `lag_id` on the attachment |
+| ESI | `0000:0000:0000:0000:00NN` (NN = Port-Channel number) |
+| ES-import route target | `00:00:00:00:00:NN` |
+| LACP system ID | `0000.0000.00NN` (both leaves look like one switch to the host) |
+| Host side | `bond0`, 802.3ad, fast LACP, over its member links |
+
+Rejected: multihoming without `evpn-vxlan`, two links from one host to the same leaf, a
+multihomed host cabled to a non-VTEP, two hosts with the same `lag_id`.
+
+## Allocation rules
+
+All allocation is deterministic: the same files always give the same addresses.
+
+| What | Rule |
+| --- | --- |
+| Order | Switches by tier (order of roles in `pools.asn`), then natural name order (`leaf2` before `leaf10`) |
+| Loopback0 | Next host address of `pools.loopback` in that order: spine1 10.0.0.1, spine2 .2, leaf1 .3 … |
+| VTEP (Loopback1) | Same host offset as Loopback0 in `pools.vtep`: 10.0.0.3 → 10.0.1.3 |
+| Fabric /31s | Links sorted by upper-tier device, then lower; the upper-tier end gets the even address |
+| ASNs | A number is shared by the role; a range gives one per device in name order |
+
+Allocations are recomputed on every render. Adding a device can shift addresses of devices that
+sort after it.
+
+## Internet access
+
+Per device, off by default, set in the Design side panel.
+
+| | Off | On |
+| --- | --- | --- |
+| Linux host | Keeps routes to 10/8, 172.16/12 and 100.64/10 through the management network and drops its default route. Terminals, SSH and Kubernetes keep working; public addresses do not. | Keeps its default route through the management network |
+| cEOS | No default route (unchanged from earlier versions) | `ip route 0.0.0.0/0 <mgmt_gateway>`, DNS 1.1.1.1 and 8.8.8.8 |
+
+## CLI
+
+The UI and the CLI use the same engine.
+
+```bash
+netlab validate examples/evpnmh          # checks, prints allocations
+netlab render   examples/evpnmh          # writes examples/evpnmh/build/
+netlab deploy   examples/evpnmh --runtime c9s --image ceos=kind-registry:5000/ceos:4.36.3.2M
+netlab destroy  examples/evpnmh --runtime c9s
+netlab serve [--host 127.0.0.1] [--port 8080] [--home ~/.netlab] [--fake-runtime]
+```
+
+Exit codes: 2 invalid input or design/intent mismatch, 3 lint problems.
