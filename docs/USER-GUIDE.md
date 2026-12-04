@@ -46,7 +46,7 @@ A globe on a device means internet access is on.
 ### Topology and terminals
 
 Click a running device to open a terminal: the EOS CLI on cEOS, a shell on Linux hosts. Each
-click opens a new tab, so `leaf1`, `leaf1 (2)` are separate sessions. **Pop out** moves the active
+click opens a new tab, so `iedub02-lf01`, `iedub02-lf01 (2)` are separate sessions. **Pop out** moves the active
 session into its own window; **Reconnect** opens a fresh session. **Dock bottom / Dock right**
 moves the terminal panel; drag the divider to resize. Dock position and size are remembered in
 this browser. Wheel zooms the topology, dragging empty space pans it.
@@ -129,10 +129,13 @@ Choose Custom… to type any other role.
 | `core` | Core switch | `cs` | `core_switch` |
 | `distribution` | Distribution switch | `ds` | `distribution_switch` |
 | `access` | Access switch | `as` | `access_switch` |
-| `spine` | Spine switch | | `spine` |
-| `leaf` | Leaf switch | | `leaf` |
+| `spine` | Spine switch | `sp` | `spine` |
+| `leaf` | Leaf switch | `lf` | `leaf` |
+| `border-leaf` | Border leaf | `bl` | `border_leaf` |
+| `service-leaf` | Service leaf | `sl` | `service_leaf` |
 
-Names that follow the series' compact standard, `<site>-<code><nn>` such as `ieork01-wr01`, set
+Names that follow the series' compact standard, `<site>-<code><nn>` such as `ieork01-wr01` or
+`iedub02-lf01`, set
 the role from their code when you rename a device, and put the device in a `site_<site>` group in
 the Ansible inventory. The roles and groups match the automation example of the Network
 Infrastructure Design series, so its playbooks find devices where they expect them.
@@ -151,12 +154,12 @@ defaults:
   ceos: {image: "ceos:4.36.3.2M"}   # per-platform default image
 mgmt_gateway: 172.20.20.1      # optional; containerlab management gateway
 nodes:
-  spine1: {platform: ceos, role: spine}
-  leaf1:  {platform: ceos, role: leaf, image: "ceos:4.36.3.2M"}
+  iedub02-sp01: {platform: ceos, role: spine}
+  iedub02-lf01: {platform: ceos, role: leaf, image: "ceos:4.36.3.2M"}
   h1:     {platform: linux, role: host, internet: true}
 links:
-  - [spine1:eth1, leaf1:eth1]
-  - [leaf1:eth10, h1:eth1]
+  - [iedub02-sp01:eth1, iedub02-lf01:eth1]
+  - [iedub02-lf01:eth10, h1:eth1]
 ```
 
 | Field | Meaning |
@@ -252,8 +255,8 @@ All allocation is deterministic: the same files always give the same addresses.
 
 | What | Rule |
 | --- | --- |
-| Order | Switches by tier (order of roles in `pools.asn`), then natural name order (`leaf2` before `leaf10`) |
-| Loopback0 | Next host address of `pools.loopback` in that order: spine1 10.0.0.1, spine2 .2, leaf1 .3 … |
+| Order | Switches by tier (order of roles in `pools.asn`), then natural name order (`lf2` before `lf10`) |
+| Loopback0 | Next host address of `pools.loopback` in that order: iedub02-sp01 10.0.0.1, iedub02-sp02 .2, iedub02-lf01 .3 … |
 | VTEP (Loopback1) | Same host offset as Loopback0 in `pools.vtep`: 10.0.0.3 → 10.0.1.3 |
 | Fabric /31s | Links sorted by upper-tier device, then lower; the upper-tier end gets the even address |
 | ASNs | A number is shared by the role; a range gives one per device in name order |

@@ -258,7 +258,7 @@ ssh admin@localhost -p 22001               # cEOS login: admin / admin
 ```
 
 **Download SSH config** and append it to `C:\Users\<you>\.ssh\config` to use names instead:
-`ssh dc1-leaf1`. The table on the Lab tab shows *ready* once the device's SSH server answers.
+`ssh dc1-iedub02-lf01`. The table on the Lab tab shows *ready* once the device's SSH server answers.
 
 ## 11. After a reboot
 

@@ -43,7 +43,7 @@ with sync_playwright() as p:
 
     # topology before deploy: devices not clickable into terminals
     pg.click("[data-view=topology]")
-    pg.click("#t-nodes .node[data-node=leaf1]")
+    pg.click("#t-nodes .node[data-node=iedub02-lf01]")
     print("hint before deploy:", pg.text_content(".topo-hint"))
 
     pg.click("[data-view=lab]")
@@ -53,8 +53,8 @@ with sync_playwright() as p:
 
     pg.click("[data-view=topology]")
     pg.wait_for_timeout(2300)  # one poll so LEDs are green
-    pg.click("#t-nodes .node[data-node=leaf1]")
-    pg.click("#t-nodes .node[data-node=leaf1]")
+    pg.click("#t-nodes .node[data-node=iedub02-lf01]")
+    pg.click("#t-nodes .node[data-node=iedub02-lf01]")
     pg.click("#t-nodes .node[data-node=h1]")
     pg.wait_for_function("document.querySelectorAll('.term-tab i.open').length === 3")
     print("tabs:", pg.eval_on_selector_all(".term-tab span", "e => e.map(x => x.textContent)"))

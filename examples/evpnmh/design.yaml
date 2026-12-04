@@ -5,19 +5,19 @@ metadata:
 defaults:
   ceos: {image: "ceos:4.36.3.2M"}
 nodes:
-  spine1: {platform: ceos, role: spine}
-  spine2: {platform: ceos, role: spine}
-  leaf1:  {platform: ceos, role: leaf}
-  leaf2:  {platform: ceos, role: leaf}
+  iedub02-sp01: {platform: ceos, role: spine}
+  iedub02-sp02: {platform: ceos, role: spine}
+  iedub02-lf01:  {platform: ceos, role: leaf}
+  iedub02-lf02:  {platform: ceos, role: leaf}
   h1:     {platform: linux, role: host}
   h2:     {platform: linux, role: host}
   h3:     {platform: linux, role: host}
 links:
-  - [spine1:eth1, leaf1:eth1]
-  - [spine1:eth2, leaf2:eth1]
-  - [spine2:eth1, leaf1:eth2]
-  - [spine2:eth2, leaf2:eth2]
-  - [leaf1:eth10, h1:eth1]      # h1 is dual-homed: two links = EVPN all-active + LACP
-  - [leaf2:eth10, h1:eth2]
-  - [leaf2:eth11, h2:eth1]
-  - [leaf1:eth11, h3:eth1]
+  - [iedub02-sp01:eth1, iedub02-lf01:eth1]
+  - [iedub02-sp01:eth2, iedub02-lf02:eth1]
+  - [iedub02-sp02:eth1, iedub02-lf01:eth2]
+  - [iedub02-sp02:eth2, iedub02-lf02:eth2]
+  - [iedub02-lf01:eth10, h1:eth1]      # h1 is dual-homed: two links = EVPN all-active + LACP
+  - [iedub02-lf02:eth10, h1:eth2]
+  - [iedub02-lf02:eth11, h2:eth1]
+  - [iedub02-lf01:eth11, h3:eth1]

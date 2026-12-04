@@ -28,10 +28,18 @@ def test_catalogue_is_consistent():
 
 
 def test_series_codes_are_all_known():
+    # branch and campus, then data center
     # the compact codes of the series' naming standard
-    assert set(BY_CODE) == {"er", "ef", "wr", "if", "cs", "ds", "as"}
+    assert set(BY_CODE) == {"er", "ef", "wr", "if", "cs", "ds", "as", "sp", "lf", "bl", "sl"}
 
 
 def test_tiers_go_from_edge_to_access():
     tier = {r.code: r.tier for r in ROLES if r.code}
     assert tier["er"] < tier["ef"] < tier["wr"] < tier["if"] < tier["cs"] < tier["ds"] < tier["as"]
+
+
+def test_data_center_codes():
+    assert role_for_name("iedub02-sp01").role == "spine"
+    assert role_for_name("iedub02-lf04").group == "leaf"
+    assert role_for_name("iedub02-bl01").role == "border-leaf"
+    assert role_for_name("iedub02-sl01").group == "service_leaf"

@@ -67,8 +67,8 @@ async def test_create_from_example_and_render(client):
     assert labs == [{"name": "dc1", "revision": 1}]
     st, r = await client.post("/api/labs/dc1/render")
     assert st == 200 and r["ok"] and r["lint"] == []
-    assert "vxlan vlan 10 vni 10010" in r["configs"]["leaf1"]
-    assert r["allocations"]["vteps"]["leaf2"] == "10.0.1.4/32"
+    assert "vxlan vlan 10 vni 10010" in r["configs"]["iedub02-lf01"]
+    assert r["allocations"]["vteps"]["iedub02-lf02"] == "10.0.1.4/32"
 
 
 @pytest.mark.anyio
@@ -76,14 +76,14 @@ async def test_design_save_roundtrip_and_validation(client):
     await client.post("/api/labs", {"name": "dc1", "example": "evpn1"})
     st, lab = await client.get("/api/labs/dc1")
     design = lab["design"]
-    design["nodes"]["leaf1"]["ui"] = {"x": 120, "y": 300}
+    design["nodes"]["iedub02-lf01"]["ui"] = {"x": 120, "y": 300}
     st, res = await client.put("/api/labs/dc1/design", design)
     assert st == 200 and res["revision"] == 2
     st, lab = await client.get("/api/labs/dc1")
-    assert lab["design"]["nodes"]["leaf1"]["ui"] == {"x": 120, "y": 300}
-    assert "- - spine1:eth1" in lab["design_yaml"]  # links stored in short form
+    assert lab["design"]["nodes"]["iedub02-lf01"]["ui"] == {"x": 120, "y": 300}
+    assert "- - iedub02-sp01:eth1" in lab["design_yaml"]  # links stored in short form
 
-    design["links"].append({"a": {"node": "spine1", "iface": "eth1"}, "b": {"node": "leaf2", "iface": "eth9"}})
+    design["links"].append({"a": {"node": "iedub02-sp01", "iface": "eth1"}, "b": {"node": "iedub02-lf02", "iface": "eth9"}})
     st, res = await client.put("/api/labs/dc1/design", design)
     assert st == 422 and "more than one link" in res["details"][0]["msg"]
 

@@ -71,8 +71,8 @@ async def deployed_fake(tmp_path):
 @pytest.mark.anyio
 async def test_terminal_runs_shell_in_pty_and_resizes(tmp_path):
     app, _ = await deployed_fake(tmp_path)
-    ws = WS(app, "/api/labs/dc1/nodes/leaf1/terminal")
-    await ws.read_until(b"leaf1# ")
+    ws = WS(app, "/api/labs/dc1/nodes/iedub02-lf01/terminal")
+    await ws.read_until(b"iedub02-lf01# ")
     ws.send({"t": "in", "d": "stty size; tty; echo marker-$((6*7))\n"})
     out = await ws.read_until(b"marker-42")
     assert b"30 100" in out and b"/dev/pts/" in out
@@ -91,18 +91,18 @@ async def test_terminal_refuses_unknown_node_and_undeployed_lab(tmp_path):
     out = await ws.read_until(b"<closed>")
     assert b"nope is not in lab dc1" in out
     await c.post("/api/labs", {"name": "idle", "example": "phase0"})
-    ws = WS(app, "/api/labs/idle/nodes/leaf1/terminal")
+    ws = WS(app, "/api/labs/idle/nodes/iedub02-lf01/terminal")
     assert b"not deployed" in await ws.read_until(b"<closed>")
 
 
 def test_port_allocation_is_stable_and_separate_per_lab(tmp_path):
     (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
-    pa = allocate(tmp_path, "a", ["spine1", "leaf1", "h1"])
-    pb = allocate(tmp_path, "b", ["leaf1"])
-    assert pa == {"spine1": 22001, "leaf1": 22002, "h1": 22003}
-    assert pb == {"leaf1": 22101}
-    again = allocate(tmp_path, "a", ["h1", "leaf1", "leaf9", "spine1"])
-    assert again == {"spine1": 22001, "leaf1": 22002, "h1": 22003, "leaf9": 22004}
+    pa = allocate(tmp_path, "a", ["iedub02-sp01", "iedub02-lf01", "h1"])
+    pb = allocate(tmp_path, "b", ["iedub02-lf01"])
+    assert pa == {"iedub02-sp01": 22001, "iedub02-lf01": 22002, "h1": 22003}
+    assert pb == {"iedub02-lf01": 22101}
+    again = allocate(tmp_path, "a", ["h1", "iedub02-lf01", "leaf9", "iedub02-sp01"])
+    assert again == {"iedub02-sp01": 22001, "iedub02-lf01": 22002, "h1": 22003, "leaf9": 22004}
 
 
 @pytest.mark.anyio
@@ -113,7 +113,7 @@ async def test_relay_reaches_ssh_server_and_banner_detected(tmp_path):
         w.close()
     server = await asyncio.start_server(fake_sshd, "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
-    f = Forward("leaf1", 0)
+    f = Forward("iedub02-lf01", 0)
     with __import__("socket").socket() as s:
         s.bind(("127.0.0.1", 0)); f.port = s.getsockname()[1]
     task = asyncio.get_running_loop().create_task(ForwardManager(tmp_path).relay(f, "127.0.0.1", port))
@@ -135,23 +135,23 @@ async def test_c9s_ssh_uses_kubectl_port_forward(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", f"{bindir}:{os.environ['PATH']}")
     mgr = ForwardManager(tmp_path)
     (tmp_path / "dc1").mkdir()
-    lf = await mgr.start("dc1", "c9s", ["leaf1", "spine1"])
+    lf = await mgr.start("dc1", "c9s", ["iedub02-lf01", "iedub02-sp01"])
     for _ in range(50):
         await asyncio.sleep(0.05)
         if all(f.state == "listening" for f in lf.forwards.values()):
             break
     assert {f.state for f in lf.forwards.values()} == {"listening"}
     calls = log.read_text()
-    assert "-n c9s-dc1 port-forward --address 127.0.0.1 deploy/leaf1 22001:22" in calls
+    assert "-n c9s-dc1 port-forward --address 127.0.0.1 deploy/iedub02-lf01 22001:22" in calls
     assert mgr.enabled("dc1")
     await mgr.stop("dc1", forget=True)
     assert not mgr.enabled("dc1")
 
 
 def test_ssh_config_text():
-    text = ssh_config("dc1", [{"node": "leaf1", "port": 22002}, {"node": "spine1", "port": 22001}], {"leaf1": "admin"})
-    assert "Host dc1-spine1\n  HostName localhost\n  Port 22001\n  User admin" in text
-    assert text.index("dc1-spine1") < text.index("dc1-leaf1")
+    text = ssh_config("dc1", [{"node": "iedub02-lf01", "port": 22002}, {"node": "iedub02-sp01", "port": 22001}], {"iedub02-lf01": "admin"})
+    assert "Host dc1-iedub02-sp01\n  HostName localhost\n  Port 22001\n  User admin" in text
+    assert text.index("dc1-iedub02-sp01") < text.index("dc1-iedub02-lf01")
 
 
 @pytest.mark.anyio

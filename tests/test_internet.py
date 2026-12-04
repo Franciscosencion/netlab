@@ -23,7 +23,7 @@ def test_default_is_off_for_hosts_and_switches():
     r = build()
     nodes = clab_topology(r)["topology"]["nodes"]
     assert nodes["h1"]["exec"][-1] == NO_INTERNET
-    assert "ip route 0.0.0.0/0" not in render_configs(r)["leaf1"]
+    assert "ip route 0.0.0.0/0" not in render_configs(r)["iedub02-lf01"]
 
 
 def test_host_with_internet_keeps_default_route():
@@ -34,18 +34,18 @@ def test_host_with_internet_keeps_default_route():
 
 
 def test_ceos_with_internet_gets_default_route_and_dns():
-    r = build(lambda d: d["nodes"]["leaf1"].update(internet=True))
-    cfg = render_configs(r)["leaf1"]
+    r = build(lambda d: d["nodes"]["iedub02-lf01"].update(internet=True))
+    cfg = render_configs(r)["iedub02-lf01"]
     assert "ip name-server vrf default 1.1.1.1\nip name-server vrf default 8.8.8.8\nip route 0.0.0.0/0 172.20.20.1\n!" in cfg
     assert cfg.index("interface Vxlan1") < cfg.index("ip route 0.0.0.0/0") < cfg.index("router bgp")
-    assert "ip route 0.0.0.0/0" not in render_configs(r)["leaf2"]
+    assert "ip route 0.0.0.0/0" not in render_configs(r)["iedub02-lf02"]
 
 
 def test_custom_mgmt_gateway():
     def mut(d):
         d["mgmt_gateway"] = "172.31.0.1"
-        d["nodes"]["spine1"]["internet"] = True
-    assert "ip route 0.0.0.0/0 172.31.0.1" in render_configs(build(mut))["spine1"]
+        d["nodes"]["iedub02-sp01"]["internet"] = True
+    assert "ip route 0.0.0.0/0 172.31.0.1" in render_configs(build(mut))["iedub02-sp01"]
 
 
 def test_unattached_host_still_gets_internet_policy():

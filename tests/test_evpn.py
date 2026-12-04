@@ -24,7 +24,7 @@ def build(design: dict, intent: dict):
     return resolve(Design.model_validate(design), FabricIntent.model_validate(intent))
 
 
-@pytest.mark.parametrize("node", ["spine1", "spine2", "leaf1", "leaf2"])
+@pytest.mark.parametrize("node", ["iedub02-sp01", "iedub02-sp02", "iedub02-lf01", "iedub02-lf02"])
 def test_evpn1_configs_match_proven_lab(node):
     configs = render_configs(build(raw("design.yaml"), raw("intent.yaml")))
     assert configs[node] == (GOLDEN / f"{node}.cfg").read_text()
@@ -37,17 +37,17 @@ def test_evpn1_lint_clean():
 def test_vtep_addresses_follow_loopback_offset():
     r = build(raw("design.yaml"), raw("intent.yaml"))
     assert {k: str(v) for k, v in r.allocations.vteps.items()} == {
-        "leaf1": "10.0.1.3/32",
-        "leaf2": "10.0.1.4/32",
+        "iedub02-lf01": "10.0.1.3/32",
+        "iedub02-lf02": "10.0.1.4/32",
     }
-    assert r.switches["spine1"].vtep is None
+    assert r.switches["iedub02-sp01"].vtep is None
 
 
 def test_evpn_sessions_spine_to_every_leaf():
     r = build(raw("design.yaml"), raw("intent.yaml"))
-    assert [n.ip for n in r.switches["spine1"].evpn_neighbors] == ["10.0.0.3", "10.0.0.4"]
-    assert [n.ip for n in r.switches["leaf2"].evpn_neighbors] == ["10.0.0.1", "10.0.0.2"]
-    assert r.switches["spine1"].route_server and not r.switches["leaf1"].route_server
+    assert [n.ip for n in r.switches["iedub02-sp01"].evpn_neighbors] == ["10.0.0.3", "10.0.0.4"]
+    assert [n.ip for n in r.switches["iedub02-lf02"].evpn_neighbors] == ["10.0.0.1", "10.0.0.2"]
+    assert r.switches["iedub02-sp01"].route_server and not r.switches["iedub02-lf01"].route_server
 
 
 def test_hosts_route_only_inside_their_vrf():
@@ -62,10 +62,10 @@ def test_hosts_route_only_inside_their_vrf():
 def test_two_hosts_same_vlan_same_leaf_allowed():
     d, i = raw("design.yaml"), raw("intent.yaml")
     d["nodes"]["h5"] = {"platform": "linux", "role": "host"}
-    d["links"].append(["leaf1:eth12", "h5:eth1"])
+    d["links"].append(["iedub02-lf01:eth12", "h5:eth1"])
     i["spec"]["attachments"].append({"host": "h5", "network": "blue/web", "ip": "192.168.10.15/24"})
     r = build(d, i)
-    access = [x for x in r.switches["leaf1"].interfaces if x.kind == "access-l2"]
+    access = [x for x in r.switches["iedub02-lf01"].interfaces if x.kind == "access-l2"]
     assert [(x.name, x.vlan) for x in access] == [("Ethernet10", 10), ("Ethernet11", 20), ("Ethernet12", 10)]
     assert lint(r) == []
 
@@ -77,7 +77,7 @@ def test_second_tenant_renders_second_vrf():
             {"name": "db", "vlan": 30, "l2vni": 10030, "prefix": "172.16.30.0/24", "gateway": "172.16.30.1"}
         ]}
     )
-    cfg = render_configs(build(raw("design.yaml"), i))["leaf1"]
+    cfg = render_configs(build(raw("design.yaml"), i))["iedub02-lf01"]
     assert "vrf instance red" in cfg
     assert "   vxlan vrf red vni 50002" in cfg
     assert "interface Vlan30\n   vrf red\n   ip address virtual 172.16.30.1/24" in cfg
@@ -86,14 +86,14 @@ def test_second_tenant_renders_second_vrf():
 
 def test_bigger_evpn_fabric_lint_clean():
     d, i = raw("design.yaml"), raw("intent.yaml")
-    d["nodes"] = {f"spine{s}": {"platform": "ceos", "role": "spine"} for s in (1, 2)}
-    d["nodes"].update({f"leaf{l}": {"platform": "ceos", "role": "leaf"} for l in range(1, 7)})
-    d["links"] = [[f"spine{s}:eth{l}", f"leaf{l}:eth{s}"] for s in (1, 2) for l in range(1, 7)]
+    d["nodes"] = {f"iedub02-sp{s:02d}": {"platform": "ceos", "role": "spine"} for s in (1, 2)}
+    d["nodes"].update({f"iedub02-lf{l:02d}": {"platform": "ceos", "role": "leaf"} for l in range(1, 7)})
+    d["links"] = [[f"iedub02-sp{s:02d}:eth{l}", f"iedub02-lf{l:02d}:eth{s}"] for s in (1, 2) for l in range(1, 7)]
     i["spec"]["attachments"] = []
     r = build(d, i)
     assert lint(r) == []
-    assert len(r.switches["spine2"].evpn_neighbors) == 6
-    assert str(r.allocations.vteps["leaf6"]) == "10.0.1.8/32"
+    assert len(r.switches["iedub02-sp02"].evpn_neighbors) == 6
+    assert str(r.allocations.vteps["iedub02-lf06"]) == "10.0.1.8/32"
 
 
 # ---------------------------------------------------------------- errors
@@ -137,9 +137,9 @@ def test_unknown_overlay_role_rejected():
 def test_host_on_spine_rejected():
     d, i = raw("design.yaml"), raw("intent.yaml")
     d["nodes"]["h5"] = {"platform": "linux", "role": "host"}
-    d["links"].append(["spine1:eth5", "h5:eth1"])
+    d["links"].append(["iedub02-sp01:eth5", "h5:eth1"])
     i["spec"]["attachments"].append({"host": "h5", "network": "blue/web", "ip": "192.168.10.15/24"})
-    with pytest.raises(EngineError, match="spine1 is not a VTEP"):
+    with pytest.raises(EngineError, match="iedub02-sp01 is not a VTEP"):
         build(d, i)
 
 

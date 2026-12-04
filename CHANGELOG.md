@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.11.0
+- Data center roles get the series' compact codes: spine (sp), leaf (lf), and new border leaf
+  (bl) and service leaf (sl), each with its Ansible group.
+- The data center examples (phase0, evpn1, evpnmh) follow the naming standard: iedub02-sp01/02
+  and iedub02-lf01/02. The configs proven on the cluster differ only in the names; the golden
+  tests were renamed, not regenerated.
+- Labs created from the examples before this version keep their names.
+
 ## 0.10.0
 - Branch intent: a `branch` section in the intent generates the medium branch of the Network
   Infrastructure Design series (VLANs in VRFs, VRRP gateways on the WAN routers, rapid-pvst with

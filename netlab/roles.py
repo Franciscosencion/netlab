@@ -33,8 +33,10 @@ ROLES: list[Role] = [
     Role("core", "Core switch", "cs", "core_switch", 20),
     Role("distribution", "Distribution switch", "ds", "distribution_switch", 30),
     Role("access", "Access switch", "as", "access_switch", 40),
-    Role("spine", "Spine switch", None, "spine", 20),
-    Role("leaf", "Leaf switch", None, "leaf", 40),
+    Role("spine", "Spine switch", "sp", "spine", 20),
+    Role("leaf", "Leaf switch", "lf", "leaf", 40),
+    Role("border-leaf", "Border leaf", "bl", "border_leaf", 40),
+    Role("service-leaf", "Service leaf", "sl", "service_leaf", 40),
     Role("host", "Host", None, "hosts", 90),
 ]
 

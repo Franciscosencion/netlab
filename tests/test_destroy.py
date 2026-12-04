@@ -26,7 +26,7 @@ case "$*" in
       echo 'Error from server (NotFound): namespaces "c9s-dc1" not found'; exit 1
     fi
     echo namespace/c9s-dc1; exit 0 ;;
-  *" get topologies"*) printf 'topology.c9s.run/dc1\\nnode.c9s.run/leaf1\\ndeployment.apps/leaf1\\n'; exit 0 ;;
+  *" get topologies"*) printf 'topology.c9s.run/dc1\\nnode.c9s.run/iedub02-lf01\\ndeployment.apps/iedub02-lf01\\n'; exit 0 ;;
   *" delete namespace "*) touch {state}; echo 'namespace "c9s-dc1" deleted'; exit 0 ;;
   *" delete "*) echo "deleted"; exit 0 ;;
 esac

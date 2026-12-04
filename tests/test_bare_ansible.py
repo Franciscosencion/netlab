@@ -21,9 +21,9 @@ def anyio_backend():
 
 def test_bare_config_is_minimal():
     cfgs = render_bare(Design.model_validate(EVPNMH))
-    assert set(cfgs) == {"spine1", "spine2", "leaf1", "leaf2"}
-    leaf = cfgs["leaf1"]
-    assert leaf.startswith("hostname leaf1\nusername admin privilege 15 role network-admin secret admin\n")
+    assert set(cfgs) == {"iedub02-sp01", "iedub02-sp02", "iedub02-lf01", "iedub02-lf02"}
+    leaf = cfgs["iedub02-lf01"]
+    assert leaf.startswith("hostname iedub02-lf01\nusername admin privilege 15 role network-admin secret admin\n")
     assert "service routing protocols model multi-agent" in leaf
     assert "management api http-commands" in leaf
     for absent in ("interface", "router bgp", "ip routing", "vlan", "ip route 0.0.0.0/0"):
@@ -31,12 +31,12 @@ def test_bare_config_is_minimal():
 
 
 def test_bare_keeps_internet_choice():
-    d = dict(EVPNMH, nodes={**EVPNMH["nodes"], "leaf1": {"platform": "ceos", "role": "leaf", "internet": True}})
+    d = dict(EVPNMH, nodes={**EVPNMH["nodes"], "iedub02-lf01": {"platform": "ceos", "role": "leaf", "internet": True}})
     design = Design.model_validate(d)
-    assert "ip route 0.0.0.0/0 172.20.20.1" in render_bare(design)["leaf1"]
+    assert "ip route 0.0.0.0/0 172.20.20.1" in render_bare(design)["iedub02-lf01"]
     nodes = bare_topology(design)["topology"]["nodes"]
     assert nodes["h1"]["exec"] == [NO_INTERNET]          # hosts: only the internet policy
-    assert nodes["leaf1"]["startup-config"] == "configs/leaf1.cfg"
+    assert nodes["iedub02-lf01"]["startup-config"] == "configs/iedub02-lf01.cfg"
     assert len(bare_topology(design)["topology"]["links"]) == 8
 
 
@@ -50,10 +50,10 @@ def test_inventory_groups_and_connection():
     assert eos["vars"]["ansible_connection"] == "ansible.netcommon.network_cli"
     assert eos["vars"]["ansible_network_os"] == "arista.eos.eos"
     assert eos["vars"]["ansible_become_method"] == "enable"
-    assert eos["hosts"]["leaf1"] == {"ansible_host": "127.0.0.1", "ansible_port": ports["leaf1"]}
+    assert eos["hosts"]["iedub02-lf01"] == {"ansible_host": "127.0.0.1", "ansible_port": ports["iedub02-lf01"]}
     assert list(inv["children"]["linux_hosts"]["hosts"]) == ["h1", "h2", "h3"]
-    assert set(inv["children"]["spine"]["hosts"]) == {"spine1", "spine2"}
-    assert set(inv["children"]["leaf"]["hosts"]) == {"leaf1", "leaf2"}
+    assert set(inv["children"]["spine"]["hosts"]) == {"iedub02-sp01", "iedub02-sp02"}
+    assert set(inv["children"]["leaf"]["hosts"]) == {"iedub02-lf01", "iedub02-lf02"}
 
 
 def test_group_names_are_ansible_safe():
@@ -123,7 +123,7 @@ async def test_inventory_needs_ssh_access(tmp_path):
     st, text = await c.get("/api/labs/dc1/ansible/inventory")
     assert st == 200
     inv = yaml.safe_load(text)["all"]["children"]
-    assert inv["eos"]["hosts"]["leaf1"]["ansible_port"] >= 22001
+    assert inv["eos"]["hosts"]["iedub02-lf01"]["ansible_port"] >= 22001
 
 
 @pytest.mark.anyio

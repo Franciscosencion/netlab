@@ -12,9 +12,9 @@ from netlab.api.app import create_app
 from test_api import Client
 
 PODS = {"items": [
-    {"metadata": {"name": "leaf1-764476598d-r2wgh"},
+    {"metadata": {"name": "iedub02-lf01-764476598d-r2wgh"},
      "status": {"phase": "Running", "containerStatuses": [{"ready": True}, {"ready": True}]}},
-    {"metadata": {"name": "spine1-6d489b67c9-w9646"},
+    {"metadata": {"name": "iedub02-sp01-6d489b67c9-w9646"},
      "status": {"phase": "Pending", "containerStatuses": [{"ready": False}, {"ready": True}]}},
 ]}
 
@@ -72,8 +72,8 @@ async def test_c9s_deploy_runs_containerlab_and_reads_pods(tmp_path, fake_bin):
     assert "image: kind-registry:5000/ceos:4.36.3.2M" in topo
 
     st, s = await client.get("/api/labs/dc1/status")
-    assert s["nodes"]["leaf1"]["state"] == "running"
-    assert s["nodes"]["spine1"] == {"state": "starting", "detail": "Pending, 1/2 ready"}
+    assert s["nodes"]["iedub02-lf01"]["state"] == "running"
+    assert s["nodes"]["iedub02-sp01"] == {"state": "starting", "detail": "Pending, 1/2 ready"}
     assert s["nodes"]["h1"]["state"] == "stopped"
     assert "--label clab-node-name=h1 --cmd 'ip -br addr'" in s["exec"]["h1"]
 

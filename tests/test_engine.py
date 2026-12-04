@@ -30,7 +30,7 @@ def build(design: dict, intent: dict):
 # ---------------------------------------------------------------- golden
 
 
-@pytest.mark.parametrize("node", ["spine1", "spine2", "leaf1", "leaf2"])
+@pytest.mark.parametrize("node", ["iedub02-sp01", "iedub02-sp02", "iedub02-lf01", "iedub02-lf02"])
 def test_phase0_configs_match_proven_lab(node):
     """Rendered configs must equal the hand-written configs that passed Phase 0."""
     configs = render_configs(build(raw("design.yaml"), raw("intent.yaml")))
@@ -69,7 +69,7 @@ def test_image_override_for_registry():
         build(raw("design.yaml"), raw("intent.yaml")),
         {"ceos": "kind-registry:5000/ceos:4.36.3.2M"},
     )
-    assert topo["topology"]["nodes"]["leaf1"]["image"] == "kind-registry:5000/ceos:4.36.3.2M"
+    assert topo["topology"]["nodes"]["iedub02-lf01"]["image"] == "kind-registry:5000/ceos:4.36.3.2M"
     assert topo["topology"]["nodes"]["h1"]["image"] == "ghcr.io/hellt/network-multitool"
 
 
@@ -121,21 +121,21 @@ def test_asn_range_exhaustion():
 
 def test_unknown_node_in_link():
     d = raw("design.yaml")
-    d["links"].append(["spine1:eth3", "leaf9:eth1"])
+    d["links"].append(["iedub02-sp01:eth3", "leaf9:eth1"])
     with pytest.raises(ValidationError, match="unknown node"):
         Design.model_validate(d)
 
 
 def test_port_used_twice():
     d = raw("design.yaml")
-    d["links"].append(["spine1:eth1", "leaf2:eth3"])
+    d["links"].append(["iedub02-sp01:eth1", "iedub02-lf02:eth3"])
     with pytest.raises(ValidationError, match="more than one link"):
         Design.model_validate(d)
 
 
 def test_bad_interface_name_for_platform():
     d = raw("design.yaml")
-    d["links"][0] = ["spine1:Ethernet1", "leaf1:eth1"]
+    d["links"][0] = ["iedub02-sp01:Ethernet1", "iedub02-lf01:eth1"]
     with pytest.raises(ValidationError, match="interface name not valid"):
         Design.model_validate(d)
 
@@ -163,8 +163,8 @@ def test_intent_for_other_design():
 
 def test_xrd_not_rendered_yet():
     d = raw("design.yaml")
-    d["nodes"]["spine2"] = {"platform": "xrd", "role": "spine"}
-    d["links"] = [l for l in d["links"] if not l[0].startswith("spine2")]
+    d["nodes"]["iedub02-sp02"] = {"platform": "xrd", "role": "spine"}
+    d["links"] = [l for l in d["links"] if not l[0].startswith("iedub02-sp02")]
     with pytest.raises(EngineError, match="no config templates for xrd"):
         build(d, raw("intent.yaml"))
 
@@ -172,7 +172,7 @@ def test_xrd_not_rendered_yet():
 def test_lint_catches_broken_session():
     result = build(raw("design.yaml"), raw("intent.yaml"))
     broken = copy.deepcopy(result)
-    broken.switches["spine1"].bgp_neighbors[0].asn = 64999
+    broken.switches["iedub02-sp01"].bgp_neighbors[0].asn = 64999
     assert any("remote-as 64999" in p for p in lint(broken))
 
 
@@ -183,5 +183,5 @@ def test_cli_render(tmp_path):
     rc = main(["render", str(PHASE0), "-o", str(tmp_path), "--image", "ceos=reg:5000/ceos:x"])
     assert rc == 0
     topo = yaml.safe_load((tmp_path / "phase0.clab.yml").read_text())
-    assert topo["topology"]["nodes"]["spine1"]["image"] == "reg:5000/ceos:x"
-    assert (tmp_path / "configs" / "leaf2.cfg").read_text() == (GOLDEN / "leaf2.cfg").read_text()
+    assert topo["topology"]["nodes"]["iedub02-sp01"]["image"] == "reg:5000/ceos:x"
+    assert (tmp_path / "configs" / "iedub02-lf02.cfg").read_text() == (GOLDEN / "iedub02-lf02.cfg").read_text()
