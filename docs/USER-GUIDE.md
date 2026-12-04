@@ -204,7 +204,8 @@ Deploy with **Configuration: None**, turn on **SSH access**, and download the in
 Ansible at each device's SSH forward on this machine, so run Ansible inside WSL:
 
 ```bash
-python3 -m pip install ansible-core
+cd ~/netlab-repo && source .venv/bin/activate    # Ubuntu refuses pip outside a virtual environment
+pip install ansible-core
 ansible-galaxy collection install arista.eos ansible.netcommon
 ansible -i dc1-inventory.yml eos -m arista.eos.eos_command -a "commands='show version'"
 ```

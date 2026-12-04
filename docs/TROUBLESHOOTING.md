@@ -26,6 +26,11 @@ x86 PCs.
 `sudo -k; sudo -n containerlab version`. If `which containerlab` is not `/usr/bin/containerlab`,
 use that path in the rule.
 
+### `error: externally-managed-environment` from pip
+**Cause:** Ubuntu 24.04 does not let pip install into the system Python.
+**Fix:** activate netlab's virtual environment first: `source ~/netlab-repo/.venv/bin/activate`
+(create it once with `python3 -m venv .venv`). Install Ansible into the same environment.
+
 ## Kubernetes and Clabernetes
 
 ### `ResolveManifest ... index.docker.io/v2/library/ceos ... UNAUTHORIZED`
