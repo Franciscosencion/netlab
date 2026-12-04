@@ -713,9 +713,14 @@ async function doRender() {
   $("#render-nodes").innerHTML = items.map(i =>
     `<li><button data-rn="${i.id}" aria-current="${i.id === S.renderNode}">${i.label}<small>${i.note}</small></button></li>`).join("");
   $$("[data-rn]").forEach(b => b.addEventListener("click", () => { S.renderNode = b.dataset.rn; doRenderShow(); }));
-  $("#alloc").innerHTML = names.length ? `<table><thead><tr><th>Device</th><th>Role</th><th>ASN</th><th>Loopback</th><th>VTEP</th><th>Ethernet segments</th></tr></thead><tbody>` +
-    names.map(n => { const s = r.switches[n]; return `<tr><td>${n}</td><td>${s.role}</td><td class="num">${s.asn}</td><td class="num">${s.loopback}</td><td class="num">${s.vtep || ""}</td><td class="num">${(s.segments || []).join("<br>")}</td></tr>`; }).join("") +
-    "</tbody></table>" : "";
+  const td = v => `<td class="num">${v ?? ""}</td>`;
+  const table = (heads, row) => names.length ? `<table><thead><tr>${heads.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>` +
+    names.map(n => `<tr><td>${n}</td>${row(r.switches[n])}</tr>`).join("") + "</tbody></table>" : "";
+  $("#alloc").innerHTML = r.kind === "branch"
+    ? table(["Device", "Role", "Side", "VRRP priority", "STP priority", "Gateways"],
+        s => `<td>${s.role}</td>${td(s.side)}${td(s.vrrp_priority)}${td(s.stp_priority)}${td((s.gateways || []).join("<br>"))}`)
+    : table(["Device", "Role", "ASN", "Loopback", "VTEP", "Ethernet segments"],
+        s => `<td>${s.role}</td>${td(s.asn)}${td(s.loopback)}${td(s.vtep)}${td((s.segments || []).join("<br>"))}`);
   doRenderShow();
 }
 

@@ -157,3 +157,22 @@ async def test_platforms_and_system(client):
     assert p["ceos"]["kind"] == "arista_ceos" and p["xrd"]["rendered"] is False
     st, s = await client.get("/api/system")
     assert s["fake_runtime"] and "evpn1" in s["examples"]
+
+
+@pytest.mark.anyio
+async def test_branch_example_renders_and_deploys(client, tmp_path):
+    await client.post("/api/labs", {"name": "ieork01", "example": "branch-ieork01"})
+    st, r = await client.post("/api/labs/ieork01/render")
+    assert st == 200 and r["ok"] and r["lint"] == []
+    assert "vrrp 1 ipv4 10.64.16.1" in r["configs"]["ieork01-wr01"]
+    assert "switchport mode trunk phone" in r["configs"]["ieork01-as02"]
+    st, job = await client.post("/api/labs/ieork01/deploy", {"runtime": "fake", "config": "intent"})
+    assert st == 202
+    for _ in range(50):
+        await anyio.sleep(0.1)
+        st, job = await client.get("/api/labs/ieork01/job")
+        if job["state"] != "running":
+            break
+    assert job["state"] == "succeeded", job
+    cfgs = list(tmp_path.rglob("ieork01-wr02.cfg"))
+    assert cfgs and "vrrp 1 priority-level 100" in cfgs[0].read_text()

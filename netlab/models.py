@@ -189,9 +189,67 @@ class Attachment(Strict):
     lag_id: int | None = Field(None, ge=1, le=2000)
 
 
+# ---------------------------------------------------------------- branch intent
+# The medium branch of the Network Infrastructure Design series: WAN routers as gateways
+# (VRRP per VLAN, VLANs in VRFs) and access switches, joined by a Layer 2 square of trunks.
+# Field names follow the series' Ansible data, so a site file reads across directly.
+
+
+class BranchVlan(Strict):
+    id: int = Field(ge=2, le=4094)
+    name: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
+    vrf: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
+    subnet: IPv4Network
+
+
+class AccessPorts(Strict):
+    """User ports: every access switch port cabled to a host in the design."""
+    vlan: int = Field(ge=2, le=4094)  # data, untagged (native VLAN)
+    voice_vlan: int | None = Field(None, ge=2, le=4094)  # voice, tagged (phone VLAN)
+
+
+class BranchIntent(Strict):
+    site_name: str
+    domain_name: str = "net.example.com"
+    mgmt_vrf: str = "mgmt"
+    ntp_servers: list[IPv4Address] = []
+    syslog_servers: list[IPv4Address] = []
+    dns_servers: list[IPv4Address] = []
+    vlans: list[BranchVlan]
+    access_ports: AccessPorts
+    # Inside each subnet: gateway_host is the VRRP address; routers follow it, side A first.
+    gateway_host: int = Field(1, ge=1)
+    router_host_offset: int = Field(1, ge=1)
+    vrrp_group: int = Field(1, ge=1, le=255)
+    vrrp_priority_side_a: int = Field(110, ge=1, le=254)
+    vrrp_priority_side_b: int = Field(100, ge=1, le=254)
+    stp_priority_side_a: int = 4096
+    stp_priority_side_b: int = 8192
+    wan_router_role: str = "wan-router"
+    access_role: str = "access"
+
+    @model_validator(mode="after")
+    def _check(self):
+        for what, vals in (("VLAN id", [v.id for v in self.vlans]), ("VLAN name", [v.name for v in self.vlans])):
+            dup = sorted({str(x) for x in vals if vals.count(x) > 1})
+            if dup:
+                raise ValueError(f"duplicate {what}: {', '.join(dup)}")
+        ids = {v.id for v in self.vlans}
+        for name, vid in (("access_ports.vlan", self.access_ports.vlan), ("access_ports.voice_vlan", self.access_ports.voice_vlan)):
+            if vid is not None and vid not in ids:
+                raise ValueError(f"{name} {vid} is not one of the branch VLANs")
+        for p in (self.stp_priority_side_a, self.stp_priority_side_b):
+            if p % 4096 or not 0 <= p <= 61440:
+                raise ValueError(f"spanning tree priority {p} must be a multiple of 4096 up to 61440")
+        if self.vrrp_priority_side_a <= self.vrrp_priority_side_b:
+            raise ValueError("vrrp_priority_side_a must be higher than side B, so side A is the active gateway")
+        return self
+
+
 class IntentSpec(Strict):
     design: str
-    pools: Pools
+    pools: Pools | None = None  # fabric intents; not used by a branch
+    branch: BranchIntent | None = None
     underlay: Underlay = Underlay()
     overlay: Overlay = Overlay()
     networks: list[Network] = []  # overlay none: routed host ports
@@ -230,6 +288,16 @@ class FabricIntent(Strict):
     @model_validator(mode="after")
     def _check(self):
         spec = self.spec
+        if spec.branch is not None:
+            if spec.overlay.type != "none" or spec.tenants or spec.networks:
+                raise ValueError("a branch intent has no overlay, tenants or networks: VLANs live in branch.vlans")
+            names = {v.name for v in spec.branch.vlans}
+            for att in spec.attachments:
+                if att.network not in names:
+                    raise ValueError(f"attachment {att.host}: unknown branch VLAN {att.network!r}")
+            return self
+        if spec.pools is None:
+            raise ValueError("pools is required (or a branch section for a branch site)")
         names = [n.name for n in spec.networks]
         if len(names) != len(set(names)):
             raise ValueError("network names must be unique")

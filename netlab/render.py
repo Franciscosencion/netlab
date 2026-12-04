@@ -26,7 +26,7 @@ def render_configs(result: Result, creds: dict | None = None) -> dict[str, str]:
     out = {}
     for name, dev in result.switches.items():
         plat = PLATFORMS[dev.platform]
-        tpl = _env.get_template(f"{plat.templates}/main.j2")
+        tpl = _env.get_template(f"{plat.templates}/{getattr(dev, 'template', 'main')}.j2")
         out[name] = tpl.render(dev=dev, creds=creds)
     return out
 

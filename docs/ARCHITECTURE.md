@@ -30,6 +30,7 @@ change underneath.
 | `netlab/lint.py` | Cross-device checks: duplicate IPs, BGP session symmetry | |
 | `netlab/render.py` | Jinja2 configs, host exec commands, containerlab topology, allocations file; bare configs and topology from the design alone | |
 | `netlab/ansible.py` | Ansible inventory from the design and the SSH forward ports | |
+| `netlab/branch.py` | Branch intent resolver: sides, trunks, user ports, VRRP and STP per device, matching the series' Ansible example | |
 | `netlab/roles.py` | Role catalogue (role, label, naming code, Ansible group, tier) and compact-name parsing | |
 | `netlab/templates/ceos/` | `base`, `interfaces`, `underlay_ebgp` (overlay none), `bgp_evpn`, `main` | contain logic beyond formatting |
 | `netlab/store.py` | File store with a numbered snapshot per save | |

@@ -1,0 +1,86 @@
+{# Medium branch device: the body matches the series' templates/eos/*.j2 line for line
+   (tests/test_branch.py checks it), then netlab's own lab access lines. #}
+! {{ dev.name }} | {{ dev.site_name }} | medium branch | side {{ dev.side }}
+! Generated from the source of truth. Do not edit on the device.
+!
+hostname {{ dev.name }}
+dns domain {{ dev.domain_name }}
+!
+vrf instance {{ dev.mgmt_vrf }}
+{% for vrf in dev.vrfs %}
+vrf instance {{ vrf }}
+{% endfor %}
+!
+{% if dev.kind == "wan-router" %}
+{% for vrf in dev.vrfs %}
+ip routing vrf {{ vrf }}
+{% endfor %}
+!
+{% endif %}
+{% for server in dev.ntp_servers %}
+ntp server vrf {{ dev.mgmt_vrf }} {{ server }}
+{% endfor %}
+{% for server in dev.syslog_servers %}
+logging vrf {{ dev.mgmt_vrf }} host {{ server }}
+{% endfor %}
+{% for server in dev.dns_servers %}
+ip name-server vrf {{ dev.mgmt_vrf }} {{ server }}
+{% endfor %}
+!
+{% for v in dev.vlans %}
+vlan {{ v.id }}
+   name {{ v.name }}
+{% endfor %}
+!
+spanning-tree mode rapid-pvst
+{% if dev.stp_priority is not none %}
+spanning-tree vlan-id {{ dev.vlan_list }} priority {{ dev.stp_priority }}
+{% endif %}
+!
+{% for i in dev.user_ports %}
+interface {{ i.name }}
+   description {{ i.description }}
+   switchport trunk native vlan {{ dev.data_vlan }}
+{% if dev.voice_vlan %}
+   switchport phone vlan {{ dev.voice_vlan }}
+   switchport mode trunk phone
+{% else %}
+   switchport mode trunk
+{% endif %}
+   spanning-tree portfast
+   spanning-tree bpduguard enable
+!
+{% endfor %}
+{% for i in dev.trunks %}
+interface {{ i.name }}
+   description {{ i.description }}
+   switchport mode trunk
+   switchport trunk allowed vlan {{ dev.vlan_list }}
+!
+{% endfor %}
+{% if dev.kind == "wan-router" %}
+{% for v in dev.vlans %}
+interface Vlan{{ v.id }}
+   description {{ v.name }}
+   vrf {{ v.vrf }}
+   ip address {{ v.ip }}
+   vrrp {{ dev.vrrp_group }} ipv4 {{ v.vip }}
+   vrrp {{ dev.vrrp_group }} priority-level {{ dev.vrrp_priority }}
+!
+{% endfor %}
+{% endif %}
+! netlab lab access
+username {{ creds.username }} privilege 15 role network-admin secret {{ creds.password }}
+!
+service routing protocols model multi-agent
+!
+management api http-commands
+   no shutdown
+!
+{% if dev.internet %}
+ip name-server vrf default 1.1.1.1
+ip name-server vrf default 8.8.8.8
+ip route 0.0.0.0/0 {{ dev.mgmt_gateway }}
+!
+{% endif %}
+end

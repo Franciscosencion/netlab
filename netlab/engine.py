@@ -268,6 +268,9 @@ def allocate(design: Design, intent: FabricIntent) -> Allocations:
 
 
 def resolve(design: Design, intent: FabricIntent) -> Result:
+    if intent.spec.branch is not None:
+        from .branch import resolve_branch  # branch sites have their own, much smaller, model
+        return resolve_branch(design, intent)
     check_fit(design, intent)
     ctx = _Ctx(design, intent)
     alloc = allocate(design, intent)

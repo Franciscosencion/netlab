@@ -1,0 +1,31 @@
+apiVersion: netlab.io/v1
+kind: FabricIntent
+metadata:
+  name: branch-ieork01
+spec:
+  design: branch-ieork01
+  # Medium branch, Cork. Values from the Network Infrastructure Design series:
+  # group_vars/all.yml, branch_medium.yml and site_ieork01.yml.
+  branch:
+    site_name: Cork
+    domain_name: net.example.com
+    mgmt_vrf: mgmt
+    ntp_servers: [10.0.0.11, 10.0.0.12]
+    syslog_servers: [10.0.0.21]
+    dns_servers: [10.0.0.31, 10.0.0.32]
+    vlans:
+      - {id: 10, name: corp-users, vrf: corp, subnet: 10.64.16.0/23}
+      - {id: 20, name: corp-voice, vrf: corp, subnet: 10.64.18.0/24}
+      - {id: 30, name: iot, vrf: iot, subnet: 10.64.19.0/24}
+      - {id: 99, name: infra, vrf: infra, subnet: 10.64.20.0/24}
+    access_ports: {vlan: 10, voice_vlan: 20}
+    gateway_host: 1          # .1 VRRP address
+    router_host_offset: 1    # .2 wr01 (side A), .3 wr02 (side B)
+    vrrp_group: 1
+    vrrp_priority_side_a: 110
+    vrrp_priority_side_b: 100
+    stp_priority_side_a: 4096
+    stp_priority_side_b: 8192
+  attachments:
+    - {host: h1, network: corp-users, ip: 10.64.16.101/23}
+    - {host: h2, network: corp-users, ip: 10.64.16.102/23}

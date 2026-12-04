@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0
+- Branch intent: a `branch` section in the intent generates the medium branch of the Network
+  Infrastructure Design series (VLANs in VRFs, VRRP gateways on the WAN routers, rapid-pvst with
+  side A as root, trunks, phone-trunk user ports). Field names follow the series' Ansible data.
+- The output matches the series' EOS templates line for line; tests compare against configs
+  rendered by the series' own example, so netlab and the playbooks build the same branch.
+- branch-ieork01 now has an intent: deploy it from intent, or bare and configured with Ansible.
+- Configs tab shows side, VRRP and STP priorities and gateways for branch devices.
+
 ## 0.9.0
 - New starting point, branch-ieork01: the Cork medium branch of the Network Infrastructure
   Design series, with the series' names and cabling and a test host on each access switch.

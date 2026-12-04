@@ -3,8 +3,8 @@ kind: Design
 metadata:
   name: branch-ieork01
 # Medium branch, Cork (ieork01), cabled as in the Network Infrastructure Design series,
-# Part 1 (automation/inventory/group_vars/branch_medium.yml). No intent: deploy it with
-# Configuration "None", turn on SSH access, and configure it with the series' playbooks.
+# Part 1 (automation/inventory/group_vars/branch_medium.yml). Deploy it from its intent, or
+# with Configuration "None" and configure it with the series' playbooks: both give the same result.
 # h1 and h2 are test hosts on the first user access port of each access switch.
 defaults:
   ceos: {image: "ceos:4.36.3.2M"}

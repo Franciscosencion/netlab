@@ -69,13 +69,50 @@ this browser. Wheel zooms the topology, dragging empty space pans it.
 - **Download Ansible inventory** (shown while SSH access is on) gives an inventory for the lab;
   see [Configuring a lab with Ansible](#configuring-a-lab-with-ansible).
 
-## The series' branch lab
+## Branch sites
 
 Start a new lab from **branch-ieork01** to get the Cork medium branch of the Network Infrastructure
 Design series: ieork01-wr01/wr02 and ieork01-as01/as02, cabled as in the series, plus test hosts
-h1 and h2 on Ethernet1 of each access switch. Deploy it with **Configuration: None**, turn on SSH
-access, download the inventory, and follow "Trying it in a lab" in the series repository's
-automation README.
+h1 and h2 on Ethernet1 of each access switch. There are two ways to configure it, and both give
+the same configuration:
+
+- **From intent:** deploy with **Configuration: Generated from intent**. netlab builds the
+  configs from the `branch` section of the intent.
+- **With the series' playbooks:** deploy with **Configuration: None**, turn on SSH access,
+  download the inventory, and follow "Trying it in a lab" in the series repository's automation
+  README.
+
+A branch intent has a `branch` section instead of `pools`, overlay and tenants. Its fields follow
+the series' Ansible data, so a site file reads across directly:
+
+```yaml
+spec:
+  design: ieork01
+  branch:
+    site_name: Cork
+    vlans:
+      - {id: 10, name: corp-users, vrf: corp, subnet: 10.64.16.0/23}
+      - {id: 20, name: corp-voice, vrf: corp, subnet: 10.64.18.0/24}
+    access_ports: {vlan: 10, voice_vlan: 20}   # data untagged, voice tagged (phone trunk)
+  attachments:
+    - {host: h1, network: corp-users, ip: 10.64.16.101/23}
+```
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `site_name`, `domain_name`, `mgmt_vrf` | `net.example.com`, `mgmt` | Site name in the config header, DNS domain, management VRF |
+| `ntp_servers`, `syslog_servers`, `dns_servers` | none | Reached through the management VRF |
+| `vlans` | required | id, name, VRF and subnet of each VLAN |
+| `access_ports` | required | Data VLAN, and optional voice VLAN, of the user ports |
+| `gateway_host`, `router_host_offset` | 1, 1 | VRRP address is host 1; routers follow it, side A first (.2, .3) |
+| `vrrp_group`, `vrrp_priority_side_a/b` | 1, 110, 100 | Side A must be higher, so it is the active gateway |
+| `stp_priority_side_a/b` | 4096, 8192 | Side A router is the root bridge |
+| `wan_router_role`, `access_role` | `wan-router`, `access` | Which design roles are routers and access switches |
+
+How netlab reads the design: side A is the odd-numbered device (wr01), side B the even one.
+Links between a WAN router and an access switch become trunks carrying every VLAN. Access switch
+ports cabled to a host become user ports. Attached hosts get their address and routes to the rest
+of their VRF through the VRRP address.
 
 ## Roles
 

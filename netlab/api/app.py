@@ -291,6 +291,14 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
         text = (await request.body()).decode()
         return JSONResponse({"revision": store.save_intent(name, text)})
 
+    def summary(s) -> dict:
+        if getattr(s, "template", "main") == "branch":
+            return {"role": s.role, "side": s.side, "vrrp_priority": s.vrrp_priority,
+                    "stp_priority": s.stp_priority,
+                    "gateways": [f"Vlan{v.id} {v.ip} (VRRP {v.vip})" for v in s.vlans if v.ip]}
+        return {"asn": s.asn, "loopback": str(s.loopback), "vtep": str(s.vtep) if s.vtep else None,
+                "role": s.role, "segments": [f"Po{p.id} {p.description} {p.esi}" for p in s.port_channels]}
+
     @handle
     async def render(request: Request):
         name = request.path_params["lab"]
@@ -302,12 +310,8 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
             "allocations": result.allocations.as_dict(),
             "configs": render_configs(result),
             "topology": yaml.safe_dump(clab_topology(result), sort_keys=False, width=120),
-            "switches": {
-                n: {"asn": s.asn, "loopback": str(s.loopback), "vtep": str(s.vtep) if s.vtep else None,
-                    "role": s.role,
-                    "segments": [f"Po{p.id} {p.description} {p.esi}" for p in s.port_channels]}
-                for n, s in result.switches.items()
-            },
+            "kind": "branch" if result.intent.spec.branch is not None else "fabric",
+            "switches": {n: summary(s) for n, s in result.switches.items()},
         })
 
     @handle
