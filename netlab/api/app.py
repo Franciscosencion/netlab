@@ -25,6 +25,7 @@ from ..engine import EngineError, Result, natural, resolve
 from ..lint import lint
 from ..models import Design
 from ..platforms import PLATFORMS
+from ..roles import catalogue as role_catalogue
 from ..ansible import inventory as ansible_inventory
 from ..render import clab_topology, render_configs, write_bare, write_lab
 from ..runtime import clab_command, exec_hint, kubeconfig, node_status
@@ -253,6 +254,10 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
                 "iface_pattern": p.iface_pattern, "rendered": p.templates is not None or not p.is_switch}
             for k, p in PLATFORMS.items()
         })
+
+    @handle
+    async def roles(request: Request):
+        return JSONResponse(role_catalogue())
 
     @handle
     async def labs(request: Request):
@@ -507,6 +512,7 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
     routes = [
         Route("/api/system", system),
         Route("/api/platforms", platforms),
+        Route("/api/roles", roles),
         Route("/api/labs", labs, methods=["GET", "POST"]),
         Route("/api/labs/{lab}", lab, methods=["GET", "DELETE"]),
         Route("/api/labs/{lab}/design", design, methods=["PUT"]),

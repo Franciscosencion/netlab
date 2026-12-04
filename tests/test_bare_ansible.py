@@ -64,14 +64,22 @@ def test_group_names_are_ansible_safe():
 
 def test_series_style_names_work():
     d = {"metadata": {"name": "ieork01"}, "nodes": {
-        "ieork01-wr01": {"platform": "ceos", "role": "wr"},
-        "ieork01-as01": {"platform": "ceos", "role": "as"}},
+        "ieork01-wr01": {"platform": "ceos", "role": "wan-router"},
+        "ieork01-as01": {"platform": "ceos", "role": "access"},
+        "usdal01-as01": {"platform": "ceos", "role": "access"},
+        "lab-tool": {"platform": "ceos", "role": "probe"}},
         "links": [["ieork01-wr01:eth3", "ieork01-as01:eth49"]]}
     design = Design.model_validate(d)
     assert render_bare(design)["ieork01-wr01"].startswith("hostname ieork01-wr01\n")
-    inv = yaml.safe_load(inventory(design, {"ieork01-wr01": 22001, "ieork01-as01": 22002}))["all"]
-    assert set(inv["children"]["eos"]["hosts"]) == {"ieork01-wr01", "ieork01-as01"}
-    assert set(inv["children"]["wr"]["hosts"]) == {"ieork01-wr01"}
+    ports = {n: 22001 + i for i, n in enumerate(design.nodes)}
+    groups = yaml.safe_load(inventory(design, ports))["all"]["children"]
+    # the same group names as the series' automation example
+    assert set(groups["wan_router"]["hosts"]) == {"ieork01-wr01"}
+    assert set(groups["access_switch"]["hosts"]) == {"ieork01-as01", "usdal01-as01"}
+    assert set(groups["site_ieork01"]["hosts"]) == {"ieork01-wr01", "ieork01-as01"}
+    assert set(groups["site_usdal01"]["hosts"]) == {"usdal01-as01"}
+    assert set(groups["probe"]["hosts"]) == {"lab-tool"}          # unknown roles keep their name
+    assert not any(g.startswith("site_lab") for g in groups)       # no site from a non-standard name
 
 
 async def wait(c, lab):

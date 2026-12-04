@@ -50,7 +50,7 @@ function setMsg(el, text, kind = "") { el.textContent = text; el.className = "ms
 // ---------------------------------------------------------------- boot
 
 async function boot() {
-  [S.system, S.platforms] = await Promise.all([api("GET", "/api/system"), api("GET", "/api/platforms")]);
+  [S.system, S.platforms, S.roles] = await Promise.all([api("GET", "/api/system"), api("GET", "/api/platforms"), api("GET", "/api/roles")]);
   if (!S.system.sudo_ok) {
     const b = $("#banner");
     b.hidden = false;
@@ -80,6 +80,7 @@ async function loadLabs(pick) {
 }
 
 async function openLab(name) {
+  flushInspector();
   if (S.designDirty && !confirm("Discard unsaved design changes?")) { $("#lab-select").value = S.lab; return; }
   const data = await api("GET", `/api/labs/${name}`);
   if (S.lab !== name) closeAllTerms();
@@ -104,6 +105,7 @@ async function openLab(name) {
 // ---------------------------------------------------------------- tabs
 
 function showView(v) {
+  flushInspector();
   S.view = v;
   $$(".tabs button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.view === v)));
   $$(".view").forEach(s => s.hidden = s.id !== `view-${v}`);
@@ -123,11 +125,22 @@ function roleOrder() {
   return roles;
 }
 
+const COMPACT_NAME = /^([a-z]{2}[a-z]{3}\d{2})-([a-z]{2})(\d{2})$/;
+
+function catalogRole(role) { return (S.roles || []).find(r => r.role === role); }
+
+function roleForName(name) {
+  const m = COMPACT_NAME.exec(name);
+  return m ? (S.roles || []).find(r => r.code === m[2]) : null;
+}
+
 function tierOf(name) {
   const n = S.design.nodes[name];
   if (n.platform === "linux") return 99;
+  const known = catalogRole(n.role);
+  if (known) return known.tier;
   const i = roleOrder().indexOf(n.role);
-  return i < 0 ? 50 : i;
+  return i < 0 ? 60 : 50 + i;
 }
 
 function autoPlace(force = false) {
@@ -310,6 +323,7 @@ function drawCanvas() {
     g.addEventListener("pointerdown", ev => {
       if (spaceDown || ev.button !== 0) return;
       ev.stopPropagation();
+      flushInspector();
       S.sel.clear(); S.selLink = i; drawCanvas(); drawInspector();
     });
   });
@@ -334,6 +348,8 @@ let gesture = null;   // {kind: "drag"|"band"|"pan", ...}
 function nodeDown(ev, name) {
   if (spaceDown || ev.button === 1) return;          // let the canvas pan
   ev.stopPropagation();
+  flushInspector();
+  if (!S.design.nodes[name]) return;                 // the flush renamed this very device
   if (S.connecting) { nodeClick(name); return; }
   const additive = ev.shiftKey || ev.ctrlKey || ev.metaKey;
   if (additive) {
@@ -353,6 +369,7 @@ function nodeDown(ev, name) {
 
 $("#canvas").addEventListener("pointerdown", ev => {
   if (!S.design) return;
+  flushInspector();
   if (spaceDown || ev.button === 1) {
     ev.preventDefault();
     gesture = { kind: "pan", x: ev.clientX, y: ev.clientY };
@@ -410,6 +427,8 @@ $("#canvas").addEventListener("pointerup", () => {
 });
 
 function nodeClick(name, additive = false) {
+  flushInspector();
+  if (!S.design.nodes[name]) return;
   if (!S.connecting) {
     if (additive) { S.sel.has(name) ? S.sel.delete(name) : S.sel.add(name); }
     else S.sel = new Set([name]);
@@ -457,7 +476,16 @@ document.addEventListener("keydown", ev => {
 // ---------------------------------------------------------------- inspector
 
 function rolesList() {
-  return `<datalist id="roles">${[...new Set([...roleOrder(), "host", "pe", "p"])].map(r => `<option value="${r}">`).join("")}</datalist>`;
+  const known = (S.roles || []).map(r => `<option value="${r.role}">${r.label}${r.code ? ` (${r.code})` : ""}</option>`);
+  const others = [...new Set([...roleOrder(), "pe", "p"])].filter(r => !catalogRole(r)).map(r => `<option value="${r}">`);
+  return `<datalist id="roles">${[...known, ...others].join("")}</datalist>`;
+}
+
+// Commit an edit that is still being typed in the side panel. Fields commit when they lose focus,
+// so do it before anything redraws the panel (another click, save, tab or lab change).
+function flushInspector() {
+  const a = document.activeElement;
+  if (a && a !== document.body && $("#inspector").contains(a)) a.blur();
 }
 
 const INTERNET_HELP = "Lets the device reach public addresses through the management network.";
@@ -481,7 +509,7 @@ function drawInspector() {
     const cb = $("#i-net");
     cb.checked = net === nodes.length; cb.indeterminate = net > 0 && net < nodes.length;
     cb.addEventListener("change", () => { nodes.forEach(n => { n.internet = cb.checked; }); markDirty(); drawCanvas(); });
-    $("#i-role").addEventListener("change", e => {
+    $("#i-role").addEventListener("input", e => {
       const v = e.target.value.trim(); if (!v) return;
       nodes.forEach(n => { n.role = v; }); markDirty(); drawCanvas();
     });
@@ -495,14 +523,19 @@ function drawInspector() {
       <label>Name<input id="i-name" value="${name}"></label>
       <label>Role<input id="i-role" value="${n.role}" list="roles"></label>
       ${rolesList()}
+      <p class="hint" id="i-role-hint">${(catalogRole(n.role) || {}).label || "Custom role"}</p>
       <label>Image<input id="i-image" value="${n.image || ""}" placeholder="${(S.design.defaults && S.design.defaults[n.platform] && S.design.defaults[n.platform].image) || S.platforms[n.platform].image}"></label>
       <label class="check"><input type="checkbox" id="i-net" ${n.internet ? "checked" : ""}> Internet access</label>
       <p class="hint">${INTERNET_HELP}</p>
       <div class="row"><button id="i-del" class="danger">Remove device</button></div>
       <p class="msg" id="i-msg"></p>`;
     $("#i-name").addEventListener("change", e => renameNode(name, e.target.value.trim()));
-    $("#i-role").addEventListener("change", e => { n.role = e.target.value.trim() || n.role; markDirty(); drawCanvas(); });
-    $("#i-image").addEventListener("change", e => { n.image = e.target.value.trim() || null; markDirty(); });
+    $("#i-role").addEventListener("input", e => {
+      const v = e.target.value.trim(); if (!v) return;
+      n.role = v; markDirty(); drawCanvas();
+      $("#i-role-hint").textContent = (catalogRole(v) || {}).label || "Custom role";
+    });
+    $("#i-image").addEventListener("input", e => { n.image = e.target.value.trim() || null; markDirty(); });
     $("#i-net").addEventListener("change", e => { n.internet = e.target.checked; markDirty(); drawCanvas(); });
     $("#i-del").addEventListener("click", removeSelected);
     if (!S.platforms[n.platform].rendered) setMsg($("#i-msg"), "Configs for XRd come in a later phase. Rendering stops at this device.", "bad");
@@ -518,8 +551,8 @@ function drawInspector() {
         <label>${l.b.node}<input id="i-b" value="${l.b.iface}"></label>
       </div>
       <div class="row"><button id="i-del" class="danger">Remove link</button></div>`;
-    $("#i-a").addEventListener("change", e => { l.a.iface = e.target.value.trim(); markDirty(); drawCanvas(); });
-    $("#i-b").addEventListener("change", e => { l.b.iface = e.target.value.trim(); markDirty(); drawCanvas(); });
+    $("#i-a").addEventListener("input", e => { l.a.iface = e.target.value.trim(); markDirty(); drawCanvas(); });
+    $("#i-b").addEventListener("input", e => { l.b.iface = e.target.value.trim(); markDirty(); drawCanvas(); });
     $("#i-del").addEventListener("click", removeSelected);
   }
 }
@@ -532,8 +565,12 @@ function renameNode(old, name) {
   for (const [k, v] of Object.entries(S.design.nodes)) nodes[k === old ? name : k] = v;
   S.design.nodes = nodes;
   S.design.links.forEach(l => { if (l.a.node === old) l.a.node = name; if (l.b.node === old) l.b.node = name; });
+  const byName = roleForName(name);
+  const changedRole = byName && S.design.nodes[name].role !== byName.role;
+  if (changedRole) S.design.nodes[name].role = byName.role;
   S.sel = new Set([name]);
   markDirty(); drawCanvas(); drawInspector();
+  if (changedRole) setMsg($("#i-msg"), `Role set to ${byName.role} from the name (${byName.code}).`, "good");
 }
 
 function removeSelected() {
@@ -549,14 +586,26 @@ function removeSelected() {
 
 function addNode(platform) {
   if (!S.design) return;
+  flushInspector();
   const role = DEFAULT_ROLE[platform];
   const name = newName(role);
-  // drop new devices near the middle of what is on screen
+  // drop new devices in the nearest free spot to the middle of what is on screen
   const r = $("#canvas").getBoundingClientRect();
   const c = designVP.toWorld(r.left + r.width / 2, r.top + r.height / 3);
-  const off = (nodeNames().length % 6) * 24;
-  S.design.nodes[name] = { platform, role, image: null, internet: false,
-    ui: { x: Math.round((c.x - NODE_W / 2 + off) / 8) * 8, y: Math.round((c.y + off) / 8) * 8 } };
+  const snap = v => Math.round(v / 8) * 8;
+  const free = (x, y) => nodeNames().every(m => {
+    const u = S.design.nodes[m].ui;
+    return !u || Math.abs(u.x - x) >= NODE_W + 24 || Math.abs(u.y - y) >= NODE_H + 24;
+  });
+  let spot = { x: snap(c.x - NODE_W / 2), y: snap(c.y) };
+  search: for (let ring = 0; ring < 12; ring++) {
+    for (let dy = -ring; dy <= ring; dy++) for (let dx = -ring; dx <= ring; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== ring) continue;
+      const x = snap(c.x - NODE_W / 2 + dx * (NODE_W + 32)), y = snap(c.y + dy * (NODE_H + 40));
+      if (x >= 0 && y >= 0 && free(x, y)) { spot = { x, y }; break search; }
+    }
+  }
+  S.design.nodes[name] = { platform, role, image: null, internet: false, ui: spot };
   markDirty();
   S.sel = new Set([name]); S.selLink = null;
   drawCanvas(); drawInspector();
@@ -573,6 +622,7 @@ const DESIGN_HINT = "Drag to move. Shift-click or drag a box to select several. 
 $("#arrange").addEventListener("click", () => { autoPlace(true); markDirty(); drawCanvas(); designVP.fit(nodeNames()); });
 
 async function saveDesign() {
+  flushInspector();
   const body = JSON.parse(JSON.stringify(S.design));
   try {
     const r = await api("PUT", `/api/labs/${S.lab}/design`, body);

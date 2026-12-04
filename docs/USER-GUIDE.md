@@ -33,6 +33,7 @@ The theme picker (top right) switches between Light, Charcoal and Dark brown.
 | Select | Click. Add or remove with Shift-click or Ctrl-click. Drag a box on empty canvas. Ctrl+A selects all. Escape clears. |
 | Move | Drag a device; every selected device moves with it |
 | Edit several | With several selected, the side panel sets Role and Internet access for all of them, or removes them |
+| Edit a field | Role, image and port changes apply as you type; a name applies when you leave the field. Clicking elsewhere keeps what you typed; nothing is lost before you save. |
 | Zoom | Mouse wheel, the − / + buttons, or + and - keys. Click the percentage for 100%, **Fit** to see everything |
 | Pan | Hold Space (or the middle mouse button) and drag |
 | Arrange | Lays devices out in tiers: roles in `pools.asn` order, hosts at the bottom under their leaves |
@@ -67,6 +68,28 @@ this browser. Wheel zooms the topology, dragging empty space pans it.
 - **SSH access** gives every device a localhost port; see [INSTALL.md step 10](INSTALL.md#10-ssh-from-windows).
 - **Download Ansible inventory** (shown while SSH access is on) gives an inventory for the lab;
   see [Configuring a lab with Ansible](#configuring-a-lab-with-ansible).
+
+## Roles
+
+A device's role decides its tier when you press Arrange, its Ansible group, and, for switches in
+intent mode, its ASN. The role field suggests the roles below; any other word is a custom role.
+
+| Role | Meaning | Code in names | Ansible group |
+| --- | --- | --- | --- |
+| `wan-router` | WAN router | `wr` | `wan_router` |
+| `core` | Core switch | `cs` | `core_switch` |
+| `distribution` | Distribution switch | `ds` | `distribution_switch` |
+| `access` | Access switch | `as` | `access_switch` |
+| `spine` | Spine switch | | `spine` |
+| `leaf` | Leaf switch | | `leaf` |
+
+Names that follow the series' compact standard, `<site>-<code><nn>` such as `ieork01-wr01`, set
+the role from their code when you rename a device, and put the device in a `site_<site>` group in
+the Ansible inventory. The roles and groups match the automation example of the Network
+Infrastructure Design series, so its playbooks find devices where they expect them.
+
+Intent mode needs every switch role in `pools.asn`; campus roles are for bare labs until campus
+intents exist.
 
 ## Design reference (`design.yaml`)
 
@@ -214,7 +237,8 @@ ansible -i dc1-inventory.yml eos -m arista.eos.eos_command -a "commands='show ve
 | --- | --- |
 | `eos` group | cEOS devices; `ansible.netcommon.network_cli`, `arista.eos.eos`, `admin`/`admin`, enable mode, host keys not checked |
 | `linux_hosts` group | Linux hosts over SSH, if their image runs an SSH server |
-| one group per role | `spine`, `leaf`, `wr`, `as` and so on, from the design |
+| one group per role | the series' names for known roles (`wan_router`, `access_switch`, …), the role itself for others |
+| one group per site | `site_<site>` for devices named `<site>-<code><nn>` |
 | each host | `ansible_host: 127.0.0.1` and its own `ansible_port` |
 
 The inventory carries the lab's default credentials: keep it to the lab. Ports stay the same for

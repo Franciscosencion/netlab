@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0
+- Fixed: an unsaved role, image, port or name edit was lost when you clicked another device.
+  Fields now apply as you type, and pending edits are committed before the selection changes.
+- Role catalogue aligned with the series naming standard: WAN router (wr), core (cs),
+  distribution (ds), access (as), plus spine and leaf. Suggestions show each role's meaning,
+  compact names (`ieork01-wr01`) set the role, and Arrange stacks roles in tier order.
+- Ansible inventory uses the series' group names (`wan_router`, `access_switch`, …) and adds
+  `site_<site>` groups for compact names.
+- New devices are placed in a free spot instead of on top of each other.
+
 ## 0.7.0
 - Deploy without configuration: **Configuration: None** boots switches with only their name,
   login, routing model and management API, from the design alone (the intent is not used).

@@ -1,0 +1,53 @@
+"""Device roles, aligned with the naming standard of the Network Infrastructure Design series.
+
+Compact hostnames are <site>-<code><nn>, for example ieork01-wr01: site ieork01 (country ie,
+city ork, site 01), role code wr, device 01. A role's code ties the name to the role; its Ansible
+group matches the series' automation example (wan_router, access_switch).
+
+Codes only appear here once they are confirmed in the series. Roles without a code (spine, leaf)
+come from netlab's data center examples.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import asdict, dataclass
+
+COMPACT_NAME = re.compile(r"^(?P<site>[a-z]{2}[a-z]{3}\d{2})-(?P<code>[a-z]{2})(?P<number>\d{2})$")
+
+
+@dataclass(frozen=True)
+class Role:
+    role: str          # value stored in the design
+    label: str         # shown in the UI
+    code: str | None   # two-letter code in compact hostnames
+    group: str         # Ansible group in generated inventories
+    tier: int          # drawing order for Arrange: lower is higher on the canvas
+
+
+ROLES: list[Role] = [
+    Role("wan-router", "WAN router", "wr", "wan_router", 10),
+    Role("core", "Core switch", "cs", "core_switch", 20),
+    Role("distribution", "Distribution switch", "ds", "distribution_switch", 30),
+    Role("access", "Access switch", "as", "access_switch", 40),
+    Role("spine", "Spine switch", None, "spine", 20),
+    Role("leaf", "Leaf switch", None, "leaf", 40),
+    Role("host", "Host", None, "hosts", 90),
+]
+
+BY_ROLE = {r.role: r for r in ROLES}
+BY_CODE = {r.code: r for r in ROLES if r.code}
+
+
+def parse_name(name: str) -> dict | None:
+    """{'site', 'code', 'number'} for a compact hostname, else None."""
+    m = COMPACT_NAME.match(name)
+    return m.groupdict() if m else None
+
+
+def role_for_name(name: str) -> Role | None:
+    parts = parse_name(name)
+    return BY_CODE.get(parts["code"]) if parts else None
+
+
+def catalogue() -> list[dict]:
+    return [asdict(r) for r in ROLES]
