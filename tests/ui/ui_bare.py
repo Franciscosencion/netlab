@@ -29,7 +29,13 @@ with sync_playwright() as p:
     print("inventory link:", href, "| download name:", pg.get_attribute("#ansible-inv", "download"))
     text = urllib.request.urlopen(BASE + href).read().decode()
     print("inventory starts:", text.splitlines()[0])
-    pg.screenshot(path=f"{SHOTS}/lab-bare.png")
+    # a long job log scrolls inside its box and never covers the SSH section
+    pg.evaluate("""() => { S.job = {...S.job, log: Array.from({length: 300}, (_, i) =>
+        `\x1b[1m\u2502 line ${i} \x1b[0m`)}; drawJob(); }""")
+    log = pg.locator("#joblog").bounding_box(); ssh = pg.locator(".ssh").bounding_box()
+    print("log bottom", round(log["y"] + log["height"]), "<= ssh top", round(ssh["y"]), ":", log["y"] + log["height"] <= ssh["y"])
+    print("ansi stripped:", "\x1b" not in pg.text_content("#joblog") and "[1m" not in pg.text_content("#joblog"))
+    pg.screenshot(path=f"{SHOTS}/lab-bare.png", full_page=True)
     pg.reload(); pg.wait_for_selector("#nodes .node"); pg.click("[data-view=lab]")
     print("config mode remembered:", pg.input_value("#config-mode"))
     b.close()

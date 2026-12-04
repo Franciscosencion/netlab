@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1
+- Role is a dropdown: the catalogue roles with their meaning, roles the intent uses, and Custom…
+  for anything else. With several devices selected it shows Mixed roles until you pick one.
+- Lab tab: the job log has a fixed height and scrolls inside its box, so it no longer runs over
+  the SSH section. containerlab's colour codes are removed from the log.
+
 ## 0.8.0
 - Fixed: an unsaved role, image, port or name edit was lost when you clicked another device.
   Fields now apply as you type, and pending edits are committed before the selection changes.

@@ -33,7 +33,7 @@ The theme picker (top right) switches between Light, Charcoal and Dark brown.
 | Select | Click. Add or remove with Shift-click or Ctrl-click. Drag a box on empty canvas. Ctrl+A selects all. Escape clears. |
 | Move | Drag a device; every selected device moves with it |
 | Edit several | With several selected, the side panel sets Role and Internet access for all of them, or removes them |
-| Edit a field | Role, image and port changes apply as you type; a name applies when you leave the field. Clicking elsewhere keeps what you typed; nothing is lost before you save. |
+| Edit a field | Role changes apply when you pick one; image and port changes apply as you type; a name applies when you leave the field. Clicking elsewhere keeps what you typed; nothing is lost before you save. |
 | Zoom | Mouse wheel, the − / + buttons, or + and - keys. Click the percentage for 100%, **Fit** to see everything |
 | Pan | Hold Space (or the middle mouse button) and drag |
 | Arrange | Lays devices out in tiers: roles in `pools.asn` order, hosts at the bottom under their leaves |
@@ -72,7 +72,8 @@ this browser. Wheel zooms the topology, dragging empty space pans it.
 ## Roles
 
 A device's role decides its tier when you press Arrange, its Ansible group, and, for switches in
-intent mode, its ASN. The role field suggests the roles below; any other word is a custom role.
+intent mode, its ASN. Pick the role from the dropdown, which lists the roles below and any role your intent uses.
+Choose Custom… to type any other role.
 
 | Role | Meaning | Code in names | Ansible group |
 | --- | --- | --- | --- |

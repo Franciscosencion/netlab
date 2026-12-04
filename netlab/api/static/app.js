@@ -475,10 +475,31 @@ document.addEventListener("keydown", ev => {
 
 // ---------------------------------------------------------------- inspector
 
-function rolesList() {
-  const known = (S.roles || []).map(r => `<option value="${r.role}">${r.label}${r.code ? ` (${r.code})` : ""}</option>`);
-  const others = [...new Set([...roleOrder(), "pe", "p"])].filter(r => !catalogRole(r)).map(r => `<option value="${r}">`);
-  return `<datalist id="roles">${[...known, ...others].join("")}</datalist>`;
+const CUSTOM = "__custom";
+const roleHint = r => { const c = catalogRole(r); return c ? `Ansible group ${c.group}` : roleOrder().includes(r) ? "Role from the intent" : "Custom role"; };
+
+// A select with the catalogue roles, the roles the intent uses, and "Custom…", which reveals a
+// text box. `current` is the role shown; "" means several devices with different roles.
+function rolePicker(current) {
+  const known = (S.roles || []).map(r => [r.role, `${r.label}${r.code ? ` (${r.code})` : ""}`]);
+  const extra = [...new Set(roleOrder())].filter(r => !catalogRole(r)).map(r => [r, `${r} (from the intent)`]);
+  const all = [...known, ...extra];
+  const isCustom = current !== "" && !all.some(([v]) => v === current);
+  const opts = all.map(([v, t]) => `<option value="${v}" ${v === current ? "selected" : ""}>${t}</option>`);
+  if (current === "") opts.unshift(`<option value="" selected disabled>Mixed roles</option>`);
+  opts.push(`<option value="${CUSTOM}" ${isCustom ? "selected" : ""}>Custom…</option>`);
+  return `<div class="role-pick"><label>Role<select id="i-role">${opts.join("")}</select></label>
+    <input id="i-role-custom" placeholder="Type a role" value="${isCustom ? current : ""}" ${isCustom ? "" : "hidden"} aria-label="Custom role"></div>`;
+}
+
+// Wire the picker; apply(role) stores the role on the selected devices.
+function wireRolePicker(apply) {
+  const sel = $("#i-role"), box = $("#i-role-custom");
+  sel.addEventListener("change", () => {
+    if (sel.value === CUSTOM) { box.hidden = false; box.focus(); if (box.value.trim()) apply(box.value.trim()); return; }
+    box.hidden = true; apply(sel.value);
+  });
+  box.addEventListener("input", () => { const v = box.value.trim(); if (v) apply(v); });
 }
 
 // Commit an edit that is still being typed in the side panel. Fields commit when they lose focus,
@@ -502,17 +523,13 @@ function drawInspector() {
     box.innerHTML = `
       <h2>${names.length} devices selected</h2>
       <p class="hint">Drag any of them to move them together.</p>
-      <label>Role<input id="i-role" value="${roles.length === 1 ? roles[0] : ""}" placeholder="mixed" list="roles"></label>
-      ${rolesList()}
+      ${rolePicker(roles.length === 1 ? roles[0] : "")}
       <label class="check"><input type="checkbox" id="i-net"> Internet access</label>
       <div class="row"><button id="i-del" class="danger">Remove ${names.length} devices</button></div>`;
     const cb = $("#i-net");
     cb.checked = net === nodes.length; cb.indeterminate = net > 0 && net < nodes.length;
     cb.addEventListener("change", () => { nodes.forEach(n => { n.internet = cb.checked; }); markDirty(); drawCanvas(); });
-    $("#i-role").addEventListener("input", e => {
-      const v = e.target.value.trim(); if (!v) return;
-      nodes.forEach(n => { n.role = v; }); markDirty(); drawCanvas();
-    });
+    wireRolePicker(v => { nodes.forEach(n => { n.role = v; }); markDirty(); drawCanvas(); });
     $("#i-del").addEventListener("click", removeSelected);
     return;
   }
@@ -521,19 +538,17 @@ function drawInspector() {
     box.innerHTML = `
       <h2>${PLATFORM_LABEL[n.platform]} device</h2>
       <label>Name<input id="i-name" value="${name}"></label>
-      <label>Role<input id="i-role" value="${n.role}" list="roles"></label>
-      ${rolesList()}
-      <p class="hint" id="i-role-hint">${(catalogRole(n.role) || {}).label || "Custom role"}</p>
+      ${rolePicker(n.role)}
+      <p class="hint" id="i-role-hint">${roleHint(n.role)}</p>
       <label>Image<input id="i-image" value="${n.image || ""}" placeholder="${(S.design.defaults && S.design.defaults[n.platform] && S.design.defaults[n.platform].image) || S.platforms[n.platform].image}"></label>
       <label class="check"><input type="checkbox" id="i-net" ${n.internet ? "checked" : ""}> Internet access</label>
       <p class="hint">${INTERNET_HELP}</p>
       <div class="row"><button id="i-del" class="danger">Remove device</button></div>
       <p class="msg" id="i-msg"></p>`;
     $("#i-name").addEventListener("change", e => renameNode(name, e.target.value.trim()));
-    $("#i-role").addEventListener("input", e => {
-      const v = e.target.value.trim(); if (!v) return;
+    wireRolePicker(v => {
       n.role = v; markDirty(); drawCanvas();
-      $("#i-role-hint").textContent = (catalogRole(v) || {}).label || "Custom role";
+      $("#i-role-hint").textContent = roleHint(v);
     });
     $("#i-image").addEventListener("input", e => { n.image = e.target.value.trim() || null; markDirty(); });
     $("#i-net").addEventListener("change", e => { n.internet = e.target.checked; markDirty(); drawCanvas(); });
@@ -952,13 +967,16 @@ async function act(verb) {
 $("#deploy").addEventListener("click", () => act("deploy"));
 $("#destroy").addEventListener("click", () => act("destroy"));
 
+// containerlab colours its summary table; the log is plain text
+const ANSI = /\x1b\[[0-9;?]*[A-Za-z]|\[[0-9;]*m(?=[\[\u2500-\u257f│ ]|$)/g;
+
 function drawJob() {
   const j = S.job;
   if (!j) return;
   const head = `${j.verb} on ${j.runtime}: ${j.state}${j.rc !== null && j.rc !== undefined ? ` (exit ${j.rc})` : ""}`;
   const pre = $("#joblog");
   const atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8;
-  pre.textContent = head + "\n\n" + j.log.join("\n");
+  pre.textContent = head + "\n\n" + j.log.join("\n").replace(ANSI, "");
   if (atBottom) pre.scrollTop = pre.scrollHeight;
 }
 

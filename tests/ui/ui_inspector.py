@@ -21,12 +21,19 @@ with sync_playwright() as p:
     print("added:", names)
 
     plate = lambda n: pg.locator(f"#nodes .node[data-node='{n}'] .plate")
-    # 1. type a role, click another device without leaving the field: the role must stay
+    # 1. pick a role from the dropdown, click another device: the role must stay
     plate(names[0]).click()
-    pg.fill("#i-role", "")
-    pg.type("#i-role", "core")
+    print("dropdown:", pg.eval_on_selector_all("#i-role option", "o => o.map(x => x.value + ' = ' + x.textContent)"))
+    pg.select_option("#i-role", "core")
     plate(names[1]).click()
     print("role kept after clicking away:", pg.evaluate(f"S.design.nodes['{names[0]}'].role"))
+    # custom role: choose Custom, type, click away; the dropdown shows Custom with the text box when you come back
+    pg.select_option("#i-role", "__custom")
+    pg.type("#i-role-custom", "firewall")
+    plate(names[0]).click(); plate(names[1]).click()
+    print("custom kept:", pg.evaluate(f"S.design.nodes['{names[1]}'].role"),
+          "| shows:", pg.input_value("#i-role"), pg.input_value("#i-role-custom"), pg.is_visible("#i-role-custom"))
+    pg.select_option("#i-role", "leaf")
 
     # 2. rename to a series name, click another device right away: rename and role both stick
     plate(names[1]).click()
@@ -43,8 +50,10 @@ with sync_playwright() as p:
     plate(names[3]).click()
     pg.fill("#i-name", "iedub01-wr01"); pg.press("#i-name", "Enter")
 
-    # 4. role suggestions carry the meaning
-    print("suggestions:", pg.eval_on_selector_all("#roles option", "o => o.slice(0,5).map(x => x.value + ' = ' + x.textContent)"))
+    print("dropdown follows the name:", pg.input_value("#i-role"))
+    # 4. several selected with mixed roles: the dropdown says so, picking one sets them all
+    pg.keyboard.press("Control+a")
+    print("multi:", pg.input_value("#i-role") or "(mixed)")
 
     # 5. Arrange orders tiers from the catalogue: wr above core above distribution above access
     pg.click("#arrange")

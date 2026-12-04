@@ -199,13 +199,14 @@ td.num { font-variant-numeric: tabular-nums; }
 .controls .grow { flex: 1; min-width: 260px; }
 .note { margin: 0; color: var(--ink-2); font-size: 13px; min-height: 1.4em; }
 .note.warn { color: var(--warn-ink); }
-.cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }
+.cols { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; flex: none; align-items: start; }
+.cols > div { min-width: 0; display: flex; flex-direction: column; }
 .state { display: inline-flex; align-items: center; gap: 6px; }
 .state i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 .state i.running { background: var(--ok); } .state i.starting { background: var(--warn); }
 .state i.stopped { background: var(--idle); } .state i.unknown { background: var(--bad); }
 .copy { padding: 2px 8px; font-size: 12px; }
-.log { height: 100%; min-height: 240px; max-height: 60vh; }
+.log { height: clamp(240px, 45vh, 560px); }
 
 dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 20px; width: 360px; }
 dialog::backdrop { background: var(--backdrop); }
@@ -252,7 +253,7 @@ dialog h2 { font-size: 16px; color: var(--ink); }
 .term-msg { color: var(--term-ink); padding: 12px; }
 
 /* ssh panel */
-.ssh { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.ssh { flex: none; border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .ssh-head { display: flex; align-items: center; gap: 12px; }
 .ssh-head h2 { margin: 0; }
 .btnlink { font-size: 13px; color: var(--fabric); }
@@ -287,3 +288,7 @@ body.resizing .term-panel { pointer-events: none; }
 .bar-right .pill { margin-left: 0; }
 .theme { flex-direction: row; align-items: center; gap: 6px; }
 .theme select { padding: 4px 6px; font-size: 13px; }
+
+/* role picker */
+.role-pick { display: flex; flex-direction: column; gap: 6px; }
+.role-pick select, .role-pick input { width: 100%; }
