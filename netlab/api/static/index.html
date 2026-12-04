@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("theme") || "light"; } catch (e) {}</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>netlab</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect x=%271%27 y=%274%27 width=%2714%27 height=%278%27 rx=%272%27 fill=%27%231b2733%27/%3E%3Ccircle cx=%2712%27 cy=%278%27 r=%271.6%27 fill=%27%232e9e5b%27/%3E%3C/svg%3E">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="bar">
+  <span class="brand">netlab</span>
+  <label class="labpick">
+    <span class="sr">Lab</span>
+    <select id="lab-select" aria-label="Lab"></select>
+  </label>
+  <button id="new-lab" class="ghost">New lab</button>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-view="design" aria-selected="true">Design</button>
+    <button role="tab" data-view="intent">Intent</button>
+    <button role="tab" data-view="render">Configs</button>
+    <button role="tab" data-view="lab">Lab</button>
+    <button role="tab" data-view="topology">Topology</button>
+  </nav>
+  <div class="bar-right">
+  <span id="lab-state" class="pill" hidden></span>
+  <label class="theme">Theme
+    <select id="theme" aria-label="Theme">
+      <option value="light">Light</option>
+      <option value="charcoal">Charcoal</option>
+      <option value="brown">Dark brown</option>
+    </select>
+  </label>
+  </div>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<main>
+  <!-- design -->
+  <section id="view-design" class="view design">
+    <aside class="side">
+      <h2>Add device</h2>
+      <div class="palette">
+        <button data-add="ceos"><span class="sw ceos"></span>Arista cEOS</button>
+        <button data-add="xrd"><span class="sw xrd"></span>Cisco XRd</button>
+        <button data-add="linux"><span class="sw linux"></span>Linux host</button>
+      </div>
+      <div class="row">
+        <button id="connect" aria-pressed="false">Connect</button>
+        <button id="arrange">Arrange</button>
+      </div>
+      <p id="hint" class="hint">Drag to move. Shift-click or drag a box to select several. Scroll to zoom, hold Space and drag to pan.</p>
+      <div id="inspector"></div>
+      <div class="savebar">
+        <button id="save-design" class="primary" disabled>Save design</button>
+        <span id="design-msg" class="msg"></span>
+      </div>
+    </aside>
+    <div class="canvas-wrap">
+      <svg id="canvas" tabindex="0" aria-label="Topology canvas">
+        <defs>
+          <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="1" class="dot"/>
+          </pattern>
+        </defs>
+        <rect class="paper" width="100%" height="100%" fill="url(#dots)"/>
+        <g id="vp">
+          <g id="links"></g>
+          <g id="nodes"></g>
+          <rect id="band" class="band"/>
+        </g>
+      </svg>
+      <div class="zoombar" id="zoom-design" role="group" aria-label="Zoom">
+        <button data-z="out" aria-label="Zoom out">−</button>
+        <button data-z="reset" class="zl" aria-label="Reset zoom to 100%">100%</button>
+        <button data-z="in" aria-label="Zoom in">+</button>
+        <button data-z="fit">Fit</button>
+      </div>
+      <div id="empty" class="empty" hidden>
+        <p>This lab has no devices yet.</p>
+        <p>Add a cEOS switch from the left to start drawing.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- intent -->
+  <section id="view-intent" class="view intent" hidden>
+    <div class="editor">
+      <textarea id="intent-text" spellcheck="false" aria-label="Intent YAML"></textarea>
+      <div class="savebar">
+        <button id="save-intent" class="primary" disabled>Save intent</button>
+        <button id="revert-intent" class="ghost" disabled>Discard changes</button>
+        <span id="intent-msg" class="msg"></span>
+      </div>
+      <ul id="intent-errors" class="errors"></ul>
+    </div>
+    <aside class="ref">
+      <h2>What intent controls</h2>
+      <dl>
+        <dt>pools</dt><dd>Address ranges and ASNs. Roles listed first in <code>asn</code> sit higher in the fabric.</dd>
+        <dt>underlay</dt><dd>eBGP between directly cabled switches, with ECMP.</dd>
+        <dt>overlay</dt><dd><code>none</code> routes host ports directly. <code>evpn-vxlan</code> adds VTEPs, route servers and tenants.</dd>
+        <dt>tenants</dt><dd>A VRF with an L3 VNI, and networks with a VLAN, L2 VNI, prefix and gateway.</dd>
+        <dt>attachments</dt><dd>Which network each host joins, written <code>tenant/network</code>, and its address.</dd>
+      </dl>
+    </aside>
+  </section>
+
+  <!-- render -->
+  <section id="view-render" class="view render" hidden>
+    <aside class="side">
+      <button id="do-render" class="primary">Generate configs</button>
+      <div id="lint"></div>
+      <ul id="render-nodes" class="list"></ul>
+    </aside>
+    <div class="output">
+      <div id="alloc"></div>
+      <pre id="config" class="code" tabindex="0"></pre>
+    </div>
+  </section>
+
+  <!-- topology + terminals -->
+  <section id="view-topology" class="view topology" hidden>
+    <div class="topo-canvas">
+      <svg id="topo" aria-label="Running topology. Click a device to open its terminal.">
+        <g id="t-vp">
+          <g id="t-links"></g>
+          <g id="t-nodes"></g>
+        </g>
+      </svg>
+      <div class="zoombar" id="zoom-topo" role="group" aria-label="Zoom">
+        <button data-z="out" aria-label="Zoom out">−</button>
+        <button data-z="reset" class="zl" aria-label="Reset zoom to 100%">100%</button>
+        <button data-z="in" aria-label="Zoom in">+</button>
+        <button data-z="fit">Fit</button>
+      </div>
+      <p class="topo-hint">Click a running device to open a terminal. Scroll to zoom, drag to pan.</p>
+    </div>
+    <div id="splitter" class="splitter" role="separator" tabindex="0" aria-label="Resize terminals"></div>
+    <div class="term-panel">
+      <div class="term-bar">
+        <div id="term-tabs" class="term-tabs" role="tablist" aria-label="Terminals"></div>
+        <button id="term-reconnect" class="ghost small" disabled>Reconnect</button>
+        <button id="term-popout" class="ghost small" disabled>Pop out</button>
+        <button id="term-dock" class="ghost small">Dock bottom</button>
+      </div>
+      <div id="term-body" class="term-body">
+        <div id="term-empty" class="term-empty">
+          <p>No terminals open.</p>
+          <p>Click a device on the left. Each click opens a new tab, so you can have several sessions on one device.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- lab -->
+  <section id="view-lab" class="view lab" hidden>
+    <div class="controls">
+      <label>Runtime
+        <select id="runtime"></select>
+      </label>
+      <label class="grow">cEOS image
+        <input id="img-ceos" placeholder="default from design">
+      </label>
+      <button id="deploy" class="primary">Deploy</button>
+      <button id="destroy" class="danger">Destroy</button>
+    </div>
+    <p id="deploy-note" class="note"></p>
+    <div class="cols">
+      <div>
+        <h2>Devices</h2>
+        <table class="nodes">
+          <thead><tr><th>Device</th><th>State</th><th>Detail</th><th>Shell</th></tr></thead>
+          <tbody id="node-rows"></tbody>
+        </table>
+      </div>
+      <div>
+        <h2>Job log</h2>
+        <pre id="joblog" class="code log"></pre>
+      </div>
+    </div>
+    <div class="ssh">
+      <div class="ssh-head">
+        <h2>SSH from this computer</h2>
+        <button id="ssh-toggle">Turn on SSH access</button>
+        <a id="ssh-cfg" class="btnlink" hidden download>Download SSH config</a>
+      </div>
+      <p id="ssh-note" class="note">Gives every device a port on localhost, so you can connect from Windows Terminal with ssh. The lab must be deployed.</p>
+      <table class="nodes" id="ssh-table" hidden>
+        <thead><tr><th>Device</th><th>Port</th><th>Command</th><th>Status</th></tr></thead>
+        <tbody id="ssh-rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<dialog id="new-dialog">
+  <form method="dialog" id="new-form">
+    <h2>New lab</h2>
+    <label>Name<input id="new-name" required pattern="[a-z0-9]([a-z0-9\-]{0,57}[a-z0-9])?" placeholder="dc1"></label>
+    <label>Start from<select id="new-example"></select></label>
+    <p id="new-msg" class="msg"></p>
+    <div class="row end">
+      <button value="cancel" formnovalidate class="ghost">Cancel</button>
+      <button id="new-create" value="create" class="primary">Create lab</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="term.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem("theme") || "light"; } catch (e) {}</script>
+<link rel="stylesheet" href="app.css">
+<title>terminal</title>
+<style>
+  html, body { height: 100%; margin: 0; background: var(--term-bg); }
+  body { display: flex; flex-direction: column; font: 13px system-ui, sans-serif; color: var(--term-ink); }
+  header { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: var(--term-bar); border: 0; }
+  header strong { font-weight: 600; }
+  header .state { font-size: 12px; opacity: .7; }
+  header button { margin-left: auto; font: inherit; color: inherit; background: transparent;
+    border: 1px solid var(--term-line); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  #term { flex: 1; min-height: 0; padding: 6px 4px 4px 8px; }
+  .term-msg { padding: 16px; }
+</style>
+</head>
+<body>
+<header><strong id="title"></strong><span class="state" id="state"></span><button id="reconnect">Reconnect</button></header>
+<div id="term"></div>
+<script src="term.js"></script>
+<script>
+  const q = new URLSearchParams(location.search);
+  const lab = q.get("lab"), node = q.get("node");
+  document.title = `${node} (${lab})`;
+  document.getElementById("title").textContent = `${node} in ${lab}`;
+  const label = { connecting: "connecting", open: "connected", closed: "disconnected", error: "connection problem" };
+  const t = new NodeTerminal(document.getElementById("term"), lab, node,
+    s => { document.getElementById("state").textContent = label[s] || s; });
+  t.start();
+  window.addEventListener("storage", e => {   // follow theme changes made in the main window
+    if (e.key === "theme") { document.documentElement.dataset.theme = e.newValue || "light"; t.applyTheme(); }
+  });
+  document.getElementById("reconnect").addEventListener("click", () => t.connect());
+</script>
+</body>
+</html>
