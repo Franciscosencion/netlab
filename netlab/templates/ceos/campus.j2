@@ -140,13 +140,15 @@ ip route {{ a.prefix }} Null0
 {% if dev.announce %}
 !
 {% endif %}
-{% if dev.aggregate %}
+{% if dev.aggregate or dev.bgp | selectattr("out_policy") | list %}
 ip prefix-list PL-SITE seq 10 permit {{ dev.site_block }} le 32
 ip prefix-list PL-SITE-SUMMARY seq 10 permit {{ dev.site_block }}
 !
+{% if dev.aggregate %}
 route-map RM-OSPF-TO-BGP permit 10
    match ip address prefix-list PL-SITE
 !
+{% endif %}
 route-map RM-SITE-SUMMARY-OUT permit 10
    match ip address prefix-list PL-SITE-SUMMARY
 !
@@ -163,7 +165,7 @@ route-map RM-BGP-TO-OSPF permit 30
 {% endif %}
 {% if dev.ospf %}
 router ospf 1
-   router-id {{ dev.loopback.ip }}
+   router-id {{ dev.router_id }}
    passive-interface default
 {% for r in dev.routed if r.ospf %}
    no passive-interface {{ r.name }}
@@ -183,7 +185,7 @@ router ospf 1
 {% endif %}
 {% if dev.bgp_asn %}
 router bgp {{ dev.bgp_asn }}
-   router-id {{ dev.loopback.ip if dev.loopback else dev.test_loopbacks[0].ip.split('/')[0] }}
+   router-id {{ dev.router_id }}
 {% for n in dev.bgp %}
    neighbor {{ n.ip }} remote-as {{ n.asn }}
    neighbor {{ n.ip }} description {{ n.description }}

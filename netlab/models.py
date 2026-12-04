@@ -272,7 +272,9 @@ class CampusVlan(Strict):
 
 
 class CampusWan(Strict):
-    provider_asn: int = Field(64512, ge=1, le=4294967295)
+    # lab provider routers (role provider) and their ASNs: one provider per WAN router, never two
+    # WAN routers on the same provider, so losing a provider never cuts the site off
+    providers: dict[str, int]
     # what the WAN routers put into OSPF for everything learned from the WAN
     summary: IPv4Network = IPv4Network("10.64.0.0/10")
     # lab only: prefixes the provider router announces, standing in for the DC and other sites
@@ -292,10 +294,12 @@ class CampusIntent(Strict):
     vlans: list[CampusVlan]
     access_ports: AccessPorts
     asn: int = Field(ge=1, le=4294967295)  # the campus WAN routers
-    wan: CampusWan = CampusWan()
+    wan: CampusWan
     internet: Literal["local", "backhaul"] = "local"
-    internet_asn: int = Field(65201, ge=1, le=4294967295)  # external firewall and router (iBGP)
-    # lab only: an address on the external router that stands in for the internet
+    internet_asn: int = Field(65201, ge=1, le=4294967295)  # external firewall and routers (iBGP)
+    # lab ISP routers (role isp) and their ASNs: one ISP per external router, never the same ISP twice
+    isps: dict[str, int] = {}
+    # lab only: an address every ISP (or, backhauled, every provider) holds, standing in for the internet
     internet_test_address: IPv4Address = IPv4Address("198.51.100.1")
     virtual_mac: str = Field("00:1c:73:00:00:99", pattern=r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
     core_role: str = "core"
@@ -304,6 +308,7 @@ class CampusIntent(Strict):
     firewall_role: str = "external-firewall"
     internet_router_role: str = "external-router"
     provider_role: str = "provider"
+    isp_role: str = "isp"
 
     @model_validator(mode="after")
     def _check(self):
@@ -315,6 +320,8 @@ class CampusIntent(Strict):
         for name, vid in (("access_ports.vlan", self.access_ports.vlan), ("access_ports.voice_vlan", self.access_ports.voice_vlan)):
             if vid is not None and vid not in ids:
                 raise ValueError(f"{name} {vid} is not one of the campus VLANs")
+        if self.internet == "local" and not self.isps:
+            raise ValueError("local internet needs isps: the ISP routers and their ASNs")
         inside = [("loopbacks", self.loopbacks), ("p2p", self.p2p)] + [(f"VLAN {v.name}", v.subnet) for v in self.vlans]
         for name, net in inside:
             if not net.subnet_of(self.site_block):
@@ -325,8 +332,9 @@ class CampusIntent(Strict):
                     raise ValueError(f"{a} {na} overlaps {b} {nb}")
         if not self.site_block.subnet_of(self.wan.summary):
             raise ValueError(f"site_block {self.site_block} should sit inside the WAN summary {self.wan.summary}")
-        if self.asn in (self.wan.provider_asn, self.internet_asn) or self.wan.provider_asn == self.internet_asn:
-            raise ValueError("asn, wan.provider_asn and internet_asn must all differ")
+        asns = [self.asn, self.internet_asn, *self.wan.providers.values(), *self.isps.values()]
+        if len(asns) != len(set(asns)):
+            raise ValueError("asn, internet_asn and every provider and ISP ASN must all differ")
         return self
 
 

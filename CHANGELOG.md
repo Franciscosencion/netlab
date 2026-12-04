@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.0
+- Campus WAN and internet with true redundancy: each WAN router on its own MPLS provider and
+  each external router on its own ISP, with an ASN per provider and ISP (`wan.providers`,
+  `isps`). netlab refuses two edge routers on one upstream.
+- Local internet with two external routers: iBGP full mesh of the firewall and external
+  routers (next-hop-self on the routers); the ISPs originate the default, and only the campus
+  summary goes out to them.
+- campus-iedub01 now has mpls-a/mpls-b, isp-a/isp-b and er01/er02; new `isp` role.
+- Fixed: a route-map used toward an ISP is always defined on that device.
+
 ## 0.13.0
 - Campus intent (collapsed core, single building): MLAG core pair with anycast gateways, access
   switches on one port-channel to both cores, OSPF area 0, WAN routers with eBGP to the MPLS

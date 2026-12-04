@@ -4,22 +4,28 @@ metadata:
   name: campus-iedub01
 # Single-building campus, Dublin (iedub01), collapsed core. cs01/cs02 are an MLAG pair and the
 # gateway of every VLAN; each access switch has one port-channel to both. wr01/wr02 connect the
-# campus to the MPLS WAN, ef01/er01 give it local internet. mpls-pe stands in for the provider.
+# campus to the MPLS WAN, each through its own provider (mpls-a, mpls-b); ef01 with er01/er02
+# gives it local internet, each external router through its own ISP (isp-a, isp-b). The
+# providers and ISPs are lab stand-ins.
 naming: series   # switches and routers follow the series naming standard
 defaults:
   ceos: {image: "ceos:4.36.3.2M"}
 nodes:
-  mpls-pe:      {platform: ceos, role: provider, ui: {x: 120, y: 20}}
-  iedub01-er01: {platform: ceos, role: external-router, ui: {x: 760, y: 20}}
-  iedub01-wr01: {platform: ceos, role: wan-router, ui: {x: 20, y: 160}}
-  iedub01-wr02: {platform: ceos, role: wan-router, ui: {x: 260, y: 160}}
-  iedub01-ef01: {platform: ceos, role: external-firewall, ui: {x: 760, y: 160}}
-  iedub01-cs01: {platform: ceos, role: core, ui: {x: 260, y: 320}}
-  iedub01-cs02: {platform: ceos, role: core, ui: {x: 520, y: 320}}
-  iedub01-as01: {platform: ceos, role: access, ui: {x: 260, y: 480}}
-  iedub01-as02: {platform: ceos, role: access, ui: {x: 520, y: 480}}
-  h1: {platform: linux, role: host, ui: {x: 260, y: 640}}
-  h2: {platform: linux, role: host, ui: {x: 520, y: 640}}
+  mpls-a:       {platform: ceos, role: provider, ui: {x: 40, y: 0}}
+  mpls-b:       {platform: ceos, role: provider, ui: {x: 300, y: 0}}
+  isp-a:        {platform: ceos, role: isp, ui: {x: 820, y: 0}}
+  isp-b:        {platform: ceos, role: isp, ui: {x: 1080, y: 0}}
+  iedub01-er01: {platform: ceos, role: external-router, ui: {x: 820, y: 140}}
+  iedub01-er02: {platform: ceos, role: external-router, ui: {x: 1080, y: 140}}
+  iedub01-wr01: {platform: ceos, role: wan-router, ui: {x: 40, y: 140}}
+  iedub01-wr02: {platform: ceos, role: wan-router, ui: {x: 300, y: 140}}
+  iedub01-ef01: {platform: ceos, role: external-firewall, ui: {x: 950, y: 270}}
+  iedub01-cs01: {platform: ceos, role: core, ui: {x: 220, y: 400}}
+  iedub01-cs02: {platform: ceos, role: core, ui: {x: 580, y: 400}}
+  iedub01-as01: {platform: ceos, role: access, ui: {x: 220, y: 560}}
+  iedub01-as02: {platform: ceos, role: access, ui: {x: 580, y: 560}}
+  h1: {platform: linux, role: host, ui: {x: 220, y: 720}}
+  h2: {platform: linux, role: host, ui: {x: 580, y: 720}}
 links:
   - [iedub01-cs01:eth1, iedub01-cs02:eth1]      # MLAG peer-link
   - [iedub01-cs01:eth2, iedub01-cs02:eth2]
@@ -33,8 +39,12 @@ links:
   - [iedub01-wr02:eth4, iedub01-cs02:eth6]
   - [iedub01-ef01:eth3, iedub01-cs01:eth7]
   - [iedub01-ef01:eth4, iedub01-cs02:eth7]
-  - [iedub01-ef01:eth1, iedub01-er01:eth1]      # iBGP, default route
-  - [iedub01-wr01:eth1, mpls-pe:eth1]           # eBGP to the MPLS provider
-  - [iedub01-wr02:eth1, mpls-pe:eth2]
+  - [iedub01-ef01:eth1, iedub01-er01:eth1]      # iBGP full mesh: ef01, er01, er02
+  - [iedub01-ef01:eth2, iedub01-er02:eth1]
+  - [iedub01-er01:eth3, iedub01-er02:eth3]
+  - [iedub01-er01:eth2, isp-a:eth1]             # each external router on its own ISP
+  - [iedub01-er02:eth2, isp-b:eth1]
+  - [iedub01-wr01:eth1, mpls-a:eth1]            # each WAN router on its own MPLS provider
+  - [iedub01-wr02:eth1, mpls-b:eth1]
   - [iedub01-as01:eth1, h1:eth1]
   - [iedub01-as02:eth1, h2:eth1]

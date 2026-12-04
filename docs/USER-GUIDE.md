@@ -125,18 +125,23 @@ Start a new lab from **campus-iedub01** for a single-building campus with a coll
 - **WAN routers** (`wan-router`): OSPF area 0 to the core, eBGP to the MPLS provider, iBGP
   between them over loopbacks. Routes from the WAN enter OSPF as one summary (`wan.summary`); the
   campus goes to the WAN as one BGP summary (`site_block`). The core does not summarise.
+- **Redundancy**: every WAN router has its own MPLS provider and every external router its own
+  ISP. netlab refuses a design where two of them share one.
 - **Internet**, `internet: local`: the external firewall (`external-firewall`) runs OSPF to the
-  core and iBGP to the external router (`external-router`), which sends it a default route; the
-  firewall puts the default into OSPF as a type 5 external. `internet: backhaul`: no firewall or
-  external router; the default comes over the WAN and the WAN routers put it into OSPF.
-- **Lab stand-ins**: a `provider` router plays the MPLS provider and announces
-  `wan.lab_prefixes` (the DC and another site); the external router holds the internet test
-  address, 198.51.100.1 (on the provider when backhauled). Test hosts get routes to both through
-  the gateway.
+  core and iBGP to every external router (`external-router`); the external routers peer with
+  each other too (a full mesh, so they need a link between them) and set next-hop-self. Each
+  external router learns the default from its ISP; the firewall puts it into OSPF as a type 5
+  external. Only the campus summary goes out to the ISPs. `internet: backhaul`: no firewall,
+  external routers or ISPs; the default comes over the WAN and the WAN routers put it into OSPF.
+- **Lab stand-ins**: `provider` routers play the MPLS providers and `isp` routers the ISPs, each
+  listed with its ASN (`wan.providers`, `isps`). Every provider announces `wan.lab_prefixes` (the
+  DC and another site); every ISP announces the default and holds the internet test address,
+  198.51.100.1 (the providers hold it when backhauled), so a test host keeps reaching it when one
+  ISP or provider is down.
 
 Key intent fields: `site_block`, `loopbacks`, `p2p` (all inside the site block), `vlans` (id,
 name, subnet), `access_ports`, `asn` (WAN routers), `wan` (`provider_asn`, `summary`,
-`lab_prefixes`), `internet`, `internet_asn` (firewall and external router).
+`lab_prefixes`), `internet`, `internet_asn` (firewall and external routers), `isps`.
 
 ## Roles
 
@@ -153,7 +158,8 @@ Choose Custom… to type any other role.
 | `core` | Core switch | `cs` | `core_switch` |
 | `distribution` | Distribution switch | `ds` | `distribution_switch` |
 | `access` | Access switch | `as` | `access_switch` |
-| `provider` | Provider router, a lab stand-in (exempt from the naming standard) | | `provider` |
+| `provider` | MPLS provider router, a lab stand-in (exempt from the naming standard) | | `provider` |
+| `isp` | ISP router, a lab stand-in (exempt from the naming standard) | | `isp` |
 | `spine` | Spine switch | `sp` | `spine` |
 | `leaf` | Leaf switch | `lf` | `leaf` |
 | `border-leaf` | Border leaf | `bl` | `border_leaf` |

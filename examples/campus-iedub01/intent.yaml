@@ -21,11 +21,12 @@ spec:
     access_ports: {vlan: 10, voice_vlan: 20}
     asn: 65101                      # WAN routers
     wan:
-      provider_asn: 64512
+      providers: {mpls-a: 64512, mpls-b: 64513}     # one provider per WAN router (lab routers)
       summary: 10.64.0.0/10         # everything learned from the WAN, into OSPF
-      lab_prefixes: [10.96.0.0/16, 10.64.16.0/20]   # the DC (iedub02) and Cork, announced by mpls-pe
-    internet: local                 # local: er + ef; backhaul: default route over the WAN
-    internet_asn: 65201             # ef01 and er01, iBGP
+      lab_prefixes: [10.96.0.0/16, 10.64.16.0/20]   # the DC (iedub02) and Cork, announced by both providers
+    internet: local                 # local: ef + er; backhaul: default route over the WAN
+    internet_asn: 65201             # ef01, er01 and er02, iBGP
+    isps: {isp-a: 64601, isp-b: 64602}              # one ISP per external router (lab routers)
   attachments:
     - {host: h1, network: corp-users, ip: 10.65.0.101/23}
     - {host: h2, network: corp-users, ip: 10.65.0.102/23}

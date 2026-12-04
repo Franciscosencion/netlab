@@ -12,8 +12,9 @@ Internet:
             default route; the firewall puts the default into OSPF (type 5 external)
   backhaul  no firewall or external router: the default comes from the WAN and the WAN routers
             put it into OSPF
-Lab only: the provider router announces wan.lab_prefixes (and, backhauled, the default and the
-internet test address); the external router holds the internet test address.
+Lab only: each provider router announces wan.lab_prefixes (and, backhauled, the default and the
+internet test address); each ISP router announces the default and holds the internet test address.
+Every WAN router has its own provider and every external router its own ISP.
 """
 from __future__ import annotations
 
@@ -56,7 +57,8 @@ class CampusDevice(BaseModel):
     name: str
     platform: str
     role: str
-    kind: str  # core | access | wan-router | firewall | internet-router | provider
+    kind: str  # core | access | wan-router | firewall | internet-router | provider | isp
+    router_id: str = ""
     site_name: str
     domain_name: str
     mgmt_vrf: str
@@ -122,7 +124,7 @@ def resolve_campus(design: Design, intent: FabricIntent) -> Result:
     c: CampusIntent = intent.spec.campus  # type: ignore[assignment]
     kinds = {c.core_role: "core", c.access_role: "access", c.wan_router_role: "wan-router",
              c.firewall_role: "firewall", c.internet_router_role: "internet-router",
-             c.provider_role: "provider"}
+             c.provider_role: "provider", c.isp_role: "isp"}
     by_kind: dict[str, list[str]] = {k: [] for k in kinds.values()}
     for n in sorted(design.nodes, key=natural):
         nd = design.nodes[n]
@@ -137,12 +139,19 @@ def resolve_campus(design: Design, intent: FabricIntent) -> Result:
         raise EngineError(f"a collapsed core needs exactly two devices with role {c.core_role!r} (an MLAG pair)")
     if not by_kind["wan-router"]:
         raise EngineError(f"a campus needs at least one device with role {c.wan_router_role!r}")
-    if not by_kind["provider"]:
-        raise EngineError(f"add a device with role {c.provider_role!r} to stand in for the MPLS provider")
-    if c.internet == "local" and (len(by_kind["firewall"]) != 1 or len(by_kind["internet-router"]) != 1):
-        raise EngineError(f"local internet needs one {c.firewall_role!r} and one {c.internet_router_role!r}")
-    if c.internet == "backhaul" and (by_kind["firewall"] or by_kind["internet-router"]):
-        raise EngineError("internet is backhauled: remove the external firewall and router, or set internet: local")
+    if c.internet == "local" and len(by_kind["firewall"]) != 1:
+        raise EngineError(f"local internet needs one device with role {c.firewall_role!r}")
+    if c.internet == "local" and not by_kind["internet-router"]:
+        raise EngineError(f"local internet needs at least one device with role {c.internet_router_role!r}")
+    if c.internet == "backhaul" and (by_kind["firewall"] or by_kind["internet-router"] or by_kind["isp"]):
+        raise EngineError("internet is backhauled: remove the external firewall, routers and ISPs, or set internet: local")
+    for kind, table, what in (("provider", c.wan.providers, "wan.providers"), ("isp", c.isps, "isps")):
+        for n in by_kind[kind]:
+            if n not in table:
+                raise EngineError(f"{n}: add it to {what} with its ASN")
+        for n in table:
+            if n not in by_kind[kind]:
+                raise EngineError(f"{what}: {n} is not a device with role {kind!r} in the design")
 
     # links between campus devices, from each side
     peers: dict[str, list[tuple[str, str, str]]] = {n: [] for n in design.nodes}  # me -> (my iface, peer, peer iface)
@@ -150,6 +159,25 @@ def resolve_campus(design: Design, intent: FabricIntent) -> Result:
         peers[link.a.node].append((link.a.iface, link.b.node, link.b.iface))
         peers[link.b.node].append((link.b.iface, link.a.node, link.a.iface))
     native = lambda n, i: PLATFORMS[design.nodes[n].platform].native_iface(i)  # noqa: E731
+
+    # true redundancy: every edge router on its own upstream, never two on the same one
+    for edge, up, what in (("wan-router", "provider", "MPLS provider"), ("internet-router", "isp", "ISP")):
+        upstream = {}
+        for n in by_kind[edge]:
+            ups = sorted({p for _, p, _ in peers[n] if kind_of.get(p) == up})
+            if len(ups) != 1:
+                raise EngineError(f"{n} needs a link to exactly one {what} router, found {len(ups)}")
+            if ups[0] in upstream.values():
+                other = next(k for k, v in upstream.items() if v == ups[0])
+                raise EngineError(f"{n} and {other} both use {ups[0]}: give each its own {what} for redundancy")
+            upstream[n] = ups[0]
+    ers = by_kind["internet-router"]
+    for n in ers:
+        if not any(p in by_kind["firewall"] for _, p, _ in peers[n]):
+            raise EngineError(f"{n} needs a link to the external firewall")
+        for m in ers:
+            if m != n and not any(p == m for _, p, _ in peers[n]):
+                raise EngineError(f"{n} and {m} need a link between them for their iBGP session")
     sort_if = lambda n: (lambda t: PLATFORMS[design.nodes[n].platform].iface_sort_key(t[0]))  # noqa: E731
 
     # loopbacks: cores, WAN routers, firewall, internet router (the provider has none)
@@ -164,7 +192,8 @@ def resolve_campus(design: Design, intent: FabricIntent) -> Result:
 
     # routed links get a /31 each, in link order; then the core pair's two peering VLANs
     routed_kinds = {("core", "wan-router"), ("core", "firewall"), ("wan-router", "provider"),
-                    ("firewall", "internet-router")}
+                    ("firewall", "internet-router"), ("internet-router", "internet-router"),
+                    ("internet-router", "isp")}
     p2p = _P2P(c.p2p)
     routed: dict[str, list[RoutedIf]] = {n: [] for n in kind_of}
     bgp: dict[str, list[dict]] = {n: [] for n in kind_of}
@@ -181,15 +210,23 @@ def resolve_campus(design: Design, intent: FabricIntent) -> Result:
             ospf = {km, kp} <= {"core", "wan-router", "firewall"}
             routed[me.node].append(RoutedIf(name=native(me.node, me.iface), ip=ip, ospf=ospf,
                                             description=f"to {peer.node} {peer.iface}"))
+            other = str(other_ip.ip)
             if {km, kp} == {"wan-router", "provider"}:
-                asn = c.wan.provider_asn if kp == "provider" else c.asn
-                bgp[me.node].append({"ip": str(other_ip.ip), "asn": asn, "peer": peer.node,
-                                     "description": f"{peer.node} {'MPLS provider' if kp == 'provider' else 'customer'}",
-                                     "out_policy": kp == "provider"})
-            if {km, kp} == {"firewall", "internet-router"}:
-                bgp[me.node].append({"ip": str(other_ip.ip), "asn": c.internet_asn, "peer": peer.node,
-                                     "description": f"{peer.node} {'internet router' if kp == 'internet-router' else 'firewall'}",
-                                     "out_policy": kp == "internet-router"})
+                up = kp == "provider"
+                bgp[me.node].append({"ip": other, "asn": c.wan.providers[peer.node] if up else c.asn,
+                                     "peer": peer.node, "out_policy": up,
+                                     "description": f"{peer.node} {'MPLS provider' if up else 'customer'}"})
+            if {km, kp} == {"internet-router", "isp"}:
+                up = kp == "isp"
+                bgp[me.node].append({"ip": other, "asn": c.isps[peer.node] if up else c.internet_asn,
+                                     "peer": peer.node, "out_policy": up,
+                                     "description": f"{peer.node} {'ISP' if up else 'customer'}"})
+            if {km, kp} <= {"firewall", "internet-router"} and km != kp or km == kp == "internet-router":
+                # iBGP full mesh of the firewall and external routers, over their links; the routers
+                # set next-hop-self, since their ISP links are not known inside
+                bgp[me.node].append({"ip": other, "asn": c.internet_asn, "peer": peer.node,
+                                     "next_hop_self": km == "internet-router", "out_policy": km == "firewall",
+                                     "description": f"{peer.node} {'internet router' if kp == 'internet-router' else 'firewall'}"})
     for n, rs in routed.items():
         rs.sort(key=lambda r: PLATFORMS[design.nodes[n].platform].iface_sort_key(r.name.replace("Ethernet", "eth")))
     core1, core2 = by_kind["core"]
@@ -215,6 +252,7 @@ def resolve_campus(design: Design, intent: FabricIntent) -> Result:
 
     def make(n: str, kind: str, **kw) -> CampusDevice:
         nd = design.nodes[n]
+        kw.setdefault("router_id", str(loop[n].ip) if n in loop else "")
         dev = CampusDevice(name=n, platform=nd.platform, role=nd.role, kind=kind, internet=nd.internet,
                            mgmt_gateway=str(design.mgmt_gateway), loopback=loop.get(n),
                            routed=routed.get(n, []), **common, **kw)
@@ -274,27 +312,23 @@ def resolve_campus(design: Design, intent: FabricIntent) -> Result:
              aggregate=True, out_policy=True, asn=c.internet_asn)
     test = {"name": "Loopback100", "ip": f"{c.internet_test_address}/32", "description": "internet test address (lab)"}
     for n in by_kind["internet-router"]:
-        make(n, "internet-router", bgp_asn=c.internet_asn, bgp=bgp[n], asn=c.internet_asn,
-             announce=[{"prefix": "0.0.0.0/0"}], test_loopbacks=[test])
-    for n in by_kind["provider"]:
-        pe_bgp = bgp[n]  # one eBGP session per WAN router link, recorded with the links
-        loops = [{"name": f"Loopback{11 + i}", "ip": f"{_nth(p, 1).ip}/32", "description": f"lab prefix {p}"}
-                 for i, p in enumerate(c.wan.lab_prefixes)]
-        announce = [{"prefix": str(p)} for p in c.wan.lab_prefixes]
-        if backhaul:
-            announce.append({"prefix": "0.0.0.0/0"})
-            loops.append(test)
-        if not loops:
-            raise EngineError("wan.lab_prefixes needs at least one prefix, so the provider router has a router id")
-        make(n, "provider", bgp_asn=c.wan.provider_asn, bgp=pe_bgp, asn=c.wan.provider_asn,
-             announce=announce, test_loopbacks=loops,
-             interfaces=[Interface(name=x["name"], clab_name=x["name"].lower(), ip=IPv4Interface(x["ip"]), kind="loopback")
-                         for x in loops])
+        make(n, "internet-router", bgp_asn=c.internet_asn, bgp=bgp[n], asn=c.internet_asn)
 
-    # lab test addresses take part in lint's duplicate check too
-    for n in by_kind["internet-router"]:
-        devices[n].interfaces.append(Interface(name="Loopback100", clab_name="lo100",
-                                               ip=IPv4Interface(test["ip"]), kind="loopback"))
+    # lab stand-ins: their router id is their first link address; their loopbacks repeat on every
+    # provider or ISP (the same DC prefix, the same internet), so lint does not see them
+    def stand_in(n: str, kind: str, asn: int, announce: list[str], loops: list[dict]):
+        rid = str(min(r.ip.ip for r in routed[n]))
+        make(n, kind, bgp_asn=asn, bgp=bgp[n], asn=asn, router_id=rid,
+             announce=[{"prefix": a} for a in announce], test_loopbacks=loops)
+
+    lab = [{"name": f"Loopback{11 + i}", "ip": f"{_nth(p, 1).ip}/32", "description": f"lab prefix {p}"}
+           for i, p in enumerate(c.wan.lab_prefixes)]
+    for n in by_kind["provider"]:
+        stand_in(n, "provider", c.wan.providers[n],
+                 [str(p) for p in c.wan.lab_prefixes] + (["0.0.0.0/0"] if backhaul else []),
+                 lab + ([test] if backhaul else []))
+    for n in by_kind["isp"]:
+        stand_in(n, "isp", c.isps[n], ["0.0.0.0/0"], [test])
 
     # hosts: address in their VLAN, the anycast gateway for the rest of the site
     by_name = {v.name: v for v in c.vlans}
