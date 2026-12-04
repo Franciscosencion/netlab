@@ -232,7 +232,7 @@ Ansible at each device's SSH forward on this machine, so run Ansible inside WSL:
 
 ```bash
 cd ~/netlab-repo && source .venv/bin/activate    # Ubuntu refuses pip outside a virtual environment
-pip install ansible-core
+pip install ansible-core paramiko      # paramiko is the SSH library network_cli uses
 ansible-galaxy collection install arista.eos ansible.netcommon
 ansible -i dc1-inventory.yml eos -m arista.eos.eos_command -a "commands='show version'"
 ```
