@@ -1,0 +1,60 @@
+{# eBGP underlay (IPv4) + eBGP EVPN overlay loopback-to-loopback.
+   A peer group gets remote-as when all its neighbors share one ASN. #}
+{% set u_asns = dev.bgp_neighbors | map(attribute="asn") | unique | list %}
+{% set e_asns = dev.evpn_neighbors | map(attribute="asn") | unique | list %}
+router bgp {{ dev.asn }}
+   router-id {{ dev.router_id }}
+   no bgp default ipv4-unicast
+   maximum-paths {{ dev.maximum_paths }}
+   neighbor UNDERLAY peer group
+{% if u_asns | length == 1 %}
+   neighbor UNDERLAY remote-as {{ u_asns[0] }}
+{% endif %}
+   neighbor UNDERLAY send-community
+   neighbor EVPN peer group
+{% if e_asns | length == 1 %}
+   neighbor EVPN remote-as {{ e_asns[0] }}
+{% endif %}
+   neighbor EVPN update-source Loopback0
+   neighbor EVPN ebgp-multihop 3
+   neighbor EVPN send-community extended
+{% if dev.route_server %}
+   neighbor EVPN next-hop-unchanged
+{% endif %}
+{% for n in dev.evpn_neighbors %}
+   neighbor {{ n.ip }} peer group EVPN
+{% if e_asns | length != 1 %}
+   neighbor {{ n.ip }} remote-as {{ n.asn }}
+{% endif %}
+{% endfor %}
+{% for n in dev.bgp_neighbors %}
+   neighbor {{ n.ip }} peer group UNDERLAY
+{% if u_asns | length != 1 %}
+   neighbor {{ n.ip }} remote-as {{ n.asn }}
+{% endif %}
+{% endfor %}
+   !
+{% for v in dev.vlans %}
+   vlan {{ v.vlan }}
+      rd {{ dev.router_id }}:{{ v.l2vni }}
+      route-target both {{ v.l2vni }}:{{ v.l2vni }}
+      redistribute learned
+   !
+{% endfor %}
+   address-family evpn
+      neighbor EVPN activate
+   !
+   address-family ipv4
+      neighbor UNDERLAY activate
+{% for p in dev.advertise %}
+      network {{ p }}
+{% endfor %}
+{% for t in dev.vrfs %}
+   !
+   vrf {{ t.name }}
+      rd {{ dev.router_id }}:{{ t.l3vni }}
+      route-target import evpn {{ t.l3vni }}:{{ t.l3vni }}
+      route-target export evpn {{ t.l3vni }}:{{ t.l3vni }}
+      redistribute connected
+{% endfor %}
+!

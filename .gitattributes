@@ -1,0 +1,7 @@
+# Keep LF line endings everywhere: shell scripts and configs break with CRLF inside WSL/Linux
+* text=auto eol=lf
+*.sh text eol=lf
+*.cfg text eol=lf
+*.yaml text eol=lf
+*.yml text eol=lf
+*.png binary

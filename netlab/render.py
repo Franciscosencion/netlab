@@ -1,0 +1,96 @@
+"""Turn engine results into files: startup configs, containerlab topology, allocations."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+from jinja2 import Environment, PackageLoader, StrictUndefined
+
+from .engine import Result, natural
+from .platforms import PLATFORMS
+
+DEFAULT_CREDS = {"username": "admin", "password": "admin"}
+
+_env = Environment(
+    loader=PackageLoader("netlab", "templates"),
+    undefined=StrictUndefined,
+    trim_blocks=True,
+    lstrip_blocks=True,
+    keep_trailing_newline=True,
+)
+
+
+def render_configs(result: Result, creds: dict | None = None) -> dict[str, str]:
+    creds = creds or DEFAULT_CREDS
+    out = {}
+    for name, dev in result.switches.items():
+        plat = PLATFORMS[dev.platform]
+        tpl = _env.get_template(f"{plat.templates}/main.j2")
+        out[name] = tpl.render(dev=dev, creds=creds)
+    return out
+
+
+# Internet off: keep private ranges (cluster services, pod network, kind network) through the
+# management gateway and drop the default route, so only public addresses become unreachable.
+NO_INTERNET = (
+    "sh -c 'gw=$(ip route show default | awk \"{print \\$3; exit}\"); [ -n \"$gw\" ] || exit 0; "
+    "for p in 10.0.0.0/8 172.16.0.0/12 100.64.0.0/10; do ip route replace $p via $gw dev eth0; done; "
+    "ip route del default'"
+)
+
+
+def linux_exec(result: Result, node: str) -> list[str]:
+    cmds = host_exec(result, node) if node in result.hosts else []
+    if not result.design.nodes[node].internet:
+        cmds.append(NO_INTERNET)
+    return cmds
+
+
+def host_exec(result: Result, host: str) -> list[str]:
+    h = result.hosts[host]
+    cmds = []
+    if h.members:
+        cmds.append(f"ip link add {h.iface} type bond mode 802.3ad lacp_rate fast miimon 100")
+        cmds += [f"ip link set {m} down" for m in h.members]
+        cmds += [f"ip link set {m} master {h.iface}" for m in h.members]
+        cmds += [f"ip link set {m} up" for m in h.members]
+        cmds.append(f"ip link set {h.iface} up")
+    cmds.append(f"ip addr add {h.ip} dev {h.iface}")
+    cmds += [f"ip route add {r} via {h.gateway}" for r in h.routes]
+    return cmds
+
+
+def clab_topology(result: Result, image_overrides: dict[str, str] | None = None) -> dict:
+    d = result.design
+    nodes: dict[str, dict] = {}
+    for name in sorted(d.nodes, key=natural):
+        nd = d.nodes[name]
+        plat = PLATFORMS[nd.platform]
+        entry: dict = {"kind": plat.clab_kind, "image": d.image_for(name, image_overrides)}
+        if name in result.switches:
+            entry["startup-config"] = f"configs/{name}.cfg"
+            entry["enforce-startup-config"] = True
+        if nd.platform == "linux":
+            cmds = linux_exec(result, name)
+            if cmds:
+                entry["exec"] = cmds
+        nodes[name] = entry
+    links = [{"endpoints": [str(l.a), str(l.b)]} for l in d.links]
+    return {"name": d.metadata.name, "topology": {"nodes": nodes, "links": links}}
+
+
+def write_lab(
+    result: Result, out_dir: Path, image_overrides: dict[str, str] | None = None
+) -> Path:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "configs").mkdir(exist_ok=True)
+    for name, text in render_configs(result).items():
+        (out_dir / "configs" / f"{name}.cfg").write_text(text)
+    topo_path = out_dir / f"{result.design.metadata.name}.clab.yml"
+    topo_path.write_text(
+        yaml.safe_dump(clab_topology(result, image_overrides), sort_keys=False, width=120)
+    )
+    (out_dir / "allocations.yaml").write_text(
+        yaml.safe_dump(result.allocations.as_dict(), sort_keys=False)
+    )
+    return topo_path

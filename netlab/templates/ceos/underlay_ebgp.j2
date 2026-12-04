@@ -1,0 +1,10 @@
+router bgp {{ dev.asn }}
+   router-id {{ dev.router_id }}
+   maximum-paths {{ dev.maximum_paths }}
+{% for n in dev.bgp_neighbors %}
+   neighbor {{ n.ip }} remote-as {{ n.asn }}
+{% endfor %}
+{% for p in dev.advertise %}
+   network {{ p }}
+{% endfor %}
+!

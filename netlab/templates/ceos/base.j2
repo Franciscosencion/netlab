@@ -1,0 +1,26 @@
+hostname {{ dev.name }}
+username {{ creds.username }} privilege 15 role network-admin secret {{ creds.password }}
+!
+service routing protocols model multi-agent
+!
+management api http-commands
+   no shutdown
+!
+{% for v in dev.vlans %}
+vlan {{ v.vlan }}
+   name {{ v.name }}
+!
+{% endfor %}
+{% for t in dev.vrfs %}
+vrf instance {{ t.name }}
+!
+{% endfor %}
+ip routing
+{% for t in dev.vrfs %}
+ip routing vrf {{ t.name }}
+{% endfor %}
+!
+{% if dev.vlans %}
+ip virtual-router mac-address {{ dev.anycast_mac }}
+!
+{% endif %}

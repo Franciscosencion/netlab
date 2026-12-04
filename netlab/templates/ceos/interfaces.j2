@@ -1,0 +1,49 @@
+{% for i in dev.interfaces %}
+interface {{ i.name }}
+{% if i.description %}
+   description {{ i.description }}
+{% endif %}
+{% if i.kind == "access-l2" %}
+   switchport access vlan {{ i.vlan }}
+{% elif i.kind == "lag-member" %}
+   channel-group {{ i.channel_group }} mode active
+{% else %}
+{% if i.kind != "loopback" %}
+   no switchport
+{% endif %}
+{% if i.mtu %}
+   mtu {{ i.mtu }}
+{% endif %}
+   ip address {{ i.ip }}
+{% endif %}
+!
+{% endfor %}
+{% for pc in dev.port_channels %}
+interface Port-Channel{{ pc.id }}
+   description {{ pc.description }}
+   switchport access vlan {{ pc.vlan }}
+   !
+   evpn ethernet-segment
+      identifier {{ pc.esi }}
+      route-target import {{ pc.es_import_rt }}
+   lacp system-id {{ pc.lacp_system_id }}
+!
+{% endfor %}
+{% for v in dev.vlans %}
+interface Vlan{{ v.vlan }}
+   vrf {{ v.vrf }}
+   ip address virtual {{ v.gateway }}
+!
+{% endfor %}
+{% if dev.vtep %}
+interface Vxlan1
+   vxlan source-interface Loopback1
+   vxlan udp-port 4789
+{% for v in dev.vlans %}
+   vxlan vlan {{ v.vlan }} vni {{ v.l2vni }}
+{% endfor %}
+{% for t in dev.vrfs %}
+   vxlan vrf {{ t.name }} vni {{ t.l3vni }}
+{% endfor %}
+!
+{% endif %}

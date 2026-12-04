@@ -1,0 +1,61 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import yaml
+
+from netlab.engine import resolve
+from netlab.models import Design, FabricIntent
+from netlab.render import NO_INTERNET, clab_topology, render_configs
+
+EX = Path(__file__).resolve().parents[1] / "examples" / "evpn1"
+
+
+def build(mut=None):
+    d = yaml.safe_load((EX / "design.yaml").read_text())
+    i = yaml.safe_load((EX / "intent.yaml").read_text())
+    if mut:
+        mut(d)
+    return resolve(Design.model_validate(d), FabricIntent.model_validate(i))
+
+
+def test_default_is_off_for_hosts_and_switches():
+    r = build()
+    nodes = clab_topology(r)["topology"]["nodes"]
+    assert nodes["h1"]["exec"][-1] == NO_INTERNET
+    assert "ip route 0.0.0.0/0" not in render_configs(r)["leaf1"]
+
+
+def test_host_with_internet_keeps_default_route():
+    r = build(lambda d: d["nodes"]["h1"].update(internet=True))
+    exec_ = clab_topology(r)["topology"]["nodes"]["h1"]["exec"]
+    assert NO_INTERNET not in exec_
+    assert clab_topology(r)["topology"]["nodes"]["h2"]["exec"][-1] == NO_INTERNET
+
+
+def test_ceos_with_internet_gets_default_route_and_dns():
+    r = build(lambda d: d["nodes"]["leaf1"].update(internet=True))
+    cfg = render_configs(r)["leaf1"]
+    assert "ip name-server vrf default 1.1.1.1\nip name-server vrf default 8.8.8.8\nip route 0.0.0.0/0 172.20.20.1\n!" in cfg
+    assert cfg.index("interface Vxlan1") < cfg.index("ip route 0.0.0.0/0") < cfg.index("router bgp")
+    assert "ip route 0.0.0.0/0" not in render_configs(r)["leaf2"]
+
+
+def test_custom_mgmt_gateway():
+    def mut(d):
+        d["mgmt_gateway"] = "172.31.0.1"
+        d["nodes"]["spine1"]["internet"] = True
+    assert "ip route 0.0.0.0/0 172.31.0.1" in render_configs(build(mut))["spine1"]
+
+
+def test_unattached_host_still_gets_internet_policy():
+    def mut(d):
+        d["nodes"]["jump"] = {"platform": "linux", "role": "host"}
+    nodes = clab_topology(build(mut))["topology"]["nodes"]
+    assert nodes["jump"]["exec"] == [NO_INTERNET]
+
+
+def test_unattached_host_with_internet_has_no_exec():
+    def mut(d):
+        d["nodes"]["jump"] = {"platform": "linux", "role": "host", "internet": True}
+    assert "exec" not in clab_topology(build(mut))["topology"]["nodes"]["jump"]

@@ -1,0 +1,24 @@
+apiVersion: netlab.io/v1
+kind: Design
+metadata:
+  name: evpn1
+defaults:
+  ceos: {image: "ceos:4.36.3.2M"}
+nodes:
+  spine1: {platform: ceos, role: spine}
+  spine2: {platform: ceos, role: spine}
+  leaf1:  {platform: ceos, role: leaf}
+  leaf2:  {platform: ceos, role: leaf}
+  h1:     {platform: linux, role: host}
+  h2:     {platform: linux, role: host}
+  h3:     {platform: linux, role: host}
+  h4:     {platform: linux, role: host}
+links:
+  - [spine1:eth1, leaf1:eth1]
+  - [spine1:eth2, leaf2:eth1]
+  - [spine2:eth1, leaf1:eth2]
+  - [spine2:eth2, leaf2:eth2]
+  - [leaf1:eth10, h1:eth1]
+  - [leaf1:eth11, h3:eth1]
+  - [leaf2:eth10, h2:eth1]
+  - [leaf2:eth11, h4:eth1]

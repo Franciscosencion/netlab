@@ -1,0 +1,30 @@
+apiVersion: netlab.io/v1
+kind: FabricIntent
+metadata:
+  name: evpnmh
+spec:
+  design: evpnmh
+  pools:
+    loopback: 10.0.0.0/24       # Loopback0: router-id, EVPN peering
+    vtep: 10.0.1.0/24           # Loopback1 on VTEPs, same host offset as Loopback0
+    p2p: 10.255.0.0/22
+    asn:
+      spine: 65000
+      leaf: 65101-65199
+  underlay:
+    protocol: ebgp
+  overlay:
+    type: evpn-vxlan
+    vtep_roles: [leaf]
+    route_server_roles: [spine]
+    anycast_mac: "00:1c:73:00:00:99"
+  tenants:
+    - name: blue
+      l3vni: 50001
+      networks:
+        - {name: web, vlan: 10, l2vni: 10010, prefix: 192.168.10.0/24, gateway: 192.168.10.1}
+        - {name: app, vlan: 20, l2vni: 10020, prefix: 192.168.20.0/24, gateway: 192.168.20.1}
+  attachments:
+    - {host: h1, network: blue/web, ip: 192.168.10.11/24}   # multihomed: Port-Channel10, ESI ...0010
+    - {host: h2, network: blue/web, ip: 192.168.10.12/24}
+    - {host: h3, network: blue/app, ip: 192.168.20.13/24}

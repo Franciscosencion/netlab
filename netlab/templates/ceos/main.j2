@@ -1,0 +1,14 @@
+{% include "ceos/base.j2" %}
+{% include "ceos/interfaces.j2" %}
+{% if dev.internet %}
+ip name-server vrf default 1.1.1.1
+ip name-server vrf default 8.8.8.8
+ip route 0.0.0.0/0 {{ dev.mgmt_gateway }}
+!
+{% endif %}
+{% if dev.overlay == "evpn-vxlan" %}
+{% include "ceos/bgp_evpn.j2" %}
+{% else %}
+{% include "ceos/underlay_ebgp.j2" %}
+{% endif %}
+end

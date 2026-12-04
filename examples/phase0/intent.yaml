@@ -1,0 +1,24 @@
+apiVersion: netlab.io/v1
+kind: FabricIntent
+metadata:
+  name: phase0
+spec:
+  design: phase0
+  pools:
+    loopback: 10.0.0.0/24
+    p2p: 10.255.0.0/22          # one /31 per fabric link
+    asn:                        # order = tier order (spine above leaf)
+      spine: 65000
+      leaf: 65101-65199
+  underlay:
+    protocol: ebgp
+    maximum_paths: 4
+    fabric_mtu: 9000
+  overlay:
+    type: none                  # routed access; EVPN-VXLAN comes next
+  networks:
+    - {name: h1-net, prefix: 192.168.10.0/24, gateway: 192.168.10.1}
+    - {name: h2-net, prefix: 192.168.20.0/24, gateway: 192.168.20.1}
+  attachments:
+    - {host: h1, network: h1-net, ip: 192.168.10.11/24}
+    - {host: h2, network: h2-net, ip: 192.168.20.12/24}
