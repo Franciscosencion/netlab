@@ -68,6 +68,22 @@ helm upgrade --install --create-namespace --namespace c9s clabernetes \
   oci://ghcr.io/clabernetes/clabernetes/clabernetes -f "$DIR/c9s-values.yaml"
 kubectl -n c9s rollout status deploy/clabernetes-manager --timeout=180s || kubectl -n c9s get pods
 
+# Lab-sized resource requests. Clabernetes reserves 1 CPU and 2 GiB per cEOS by default, so a
+# single-node cluster with 16 CPUs schedules at most ~15 cEOS and leaves the rest Pending. A
+# request is only a reservation, not a cap: cEOS still uses more CPU while it boots.
+CEOS_CPU="${CEOS_CPU:-250m}" CEOS_MEM="${CEOS_MEM:-1Gi}"
+for i in $(seq 1 30); do
+  read -r CFG_NS CFG_NAME < <(kubectl get configs.c9s.run -A --no-headers 2>/dev/null | awk '{print $1, $2; exit}')
+  [ -n "${CFG_NAME:-}" ] && break; sleep 2
+done
+if [ -n "${CFG_NAME:-}" ]; then
+  kubectl -n "$CFG_NS" patch configs.c9s.run "$CFG_NAME" --type merge -p \
+    "{\"spec\":{\"deployment\":{\"resourcesByKind\":{\"arista_ceos\":{\"requests\":{\"cpu\":\"$CEOS_CPU\",\"memory\":\"$CEOS_MEM\"}}}}}}"
+  echo "cEOS requests set to $CEOS_CPU CPU, $CEOS_MEM memory"
+else
+  echo "WARNING: Clabernetes config not found; set arista_ceos requests by hand (docs/TROUBLESHOOTING.md)"
+fi
+
 echo
 echo "Ready. In lab files use:  image: ${REG_NAME}:5000/${REPO_TAG}"
 echo "Deploy with:  sudo CLAB_KUBECONFIG=\$HOME/.kube/config containerlab --runtime c9s deploy -t <lab>.clab.yml"

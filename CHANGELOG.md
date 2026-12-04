@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.1
+- `scripts/c9s-cluster.sh` lowers Clabernetes' cEOS resource requests to 250m CPU and 1 GiB
+  (override with CEOS_CPU / CEOS_MEM), so big labs such as campus-iedub01 (16 cEOS) schedule on
+  one node instead of leaving pods Pending. Troubleshooting covers fixing an existing cluster.
+
 ## 0.15.0
 - Campus internet edge: firewall pair (ef01/ef02) and external switch pair (es01/es02) between
   the firewalls and the external routers. The external switches carry one edge VLAN over a

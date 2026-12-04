@@ -61,6 +61,24 @@ deploying again.
 **Fix:** `sudo sysctl -w fs.inotify.max_user_watches=524288 fs.inotify.max_user_instances=512`
 (persisted by `scripts/install-tools.sh`).
 
+### Big lab times out; some pods stay `Pending`
+
+`Timed out after 10m0s waiting for clabernetes lab ...` with a list of notready nodes, and
+`kubectl -n c9s-<lab> get pods` shows some pods `Pending` for minutes. Kubernetes cannot place
+them: Clabernetes reserves 1 CPU and 2 GiB per cEOS by default, so on one 16-CPU node the CPU
+requests fill up at about 15 cEOS (`kubectl describe node c9s-control-plane | grep -A6
+"Allocated resources"` shows cpu near 100%). Lower the cEOS requests in the Clabernetes config
+(`scripts/c9s-cluster.sh` does this on a new cluster):
+
+```bash
+read NS NAME < <(kubectl get configs.c9s.run -A --no-headers | awk '{print $1, $2; exit}')
+kubectl -n "$NS" patch configs.c9s.run "$NAME" --type merge -p \
+  '{"spec":{"deployment":{"resourcesByKind":{"arista_ceos":{"requests":{"cpu":"250m","memory":"1Gi"}}}}}}'
+```
+
+Destroy the lab and deploy it again. A request is only a reservation: cEOS still uses more CPU
+while it boots.
+
 ## Labs
 
 ### Devices restart after Destroy
