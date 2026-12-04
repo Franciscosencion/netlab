@@ -105,6 +105,7 @@ async def test_engine_error_is_400(client):
     st, lab = await client.get("/api/labs/dc1")
     design = lab["design"]
     design["nodes"]["border1"] = {"platform": "ceos", "role": "border"}
+    design["naming"] = "free"
     await client.put("/api/labs/dc1/design", design)
     st, res = await client.post("/api/labs/dc1/render")
     assert st == 400 and "role 'border'" in res["error"]

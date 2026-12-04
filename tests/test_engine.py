@@ -24,7 +24,8 @@ def raw(name: str) -> dict:
 
 
 def build(design: dict, intent: dict):
-    return resolve(Design.model_validate(design), FabricIntent.model_validate(intent))
+    # engine tests use names of their own (leaf12, border1); naming has its own tests
+    return resolve(Design.model_validate({**design, "naming": "free"}), FabricIntent.model_validate(intent))
 
 
 # ---------------------------------------------------------------- golden

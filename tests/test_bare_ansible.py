@@ -96,7 +96,7 @@ async def test_bare_deploy_ignores_a_broken_intent(tmp_path):
     await c.post("/api/labs", {"name": "dc1", "example": "evpnmh"})
     # an intent that cannot render: a role without an ASN
     st, lab = await c.get("/api/labs/dc1")
-    d = lab["design"]; d["nodes"]["border1"] = {"platform": "ceos", "role": "border"}
+    d = lab["design"]; d["nodes"]["border1"] = {"platform": "ceos", "role": "border"}; d["naming"] = "free"
     await c.put("/api/labs/dc1/design", d)
     st, r = await c.post("/api/labs/dc1/deploy", {"config": "intent"})
     assert st == 400

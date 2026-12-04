@@ -81,6 +81,7 @@ def test_intent_errors(patch, message):
 
 def test_design_errors():
     def no_routers(d):
+        d["naming"] = "free"  # wr01 as core breaks the naming standard first
         for n in d["nodes"].values():
             if n["role"] == "wan-router":
                 n["role"] = "core"
