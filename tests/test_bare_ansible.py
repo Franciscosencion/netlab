@@ -33,7 +33,7 @@ def test_bare_config_is_minimal():
 def test_bare_keeps_internet_choice():
     d = dict(EVPNMH, nodes={**EVPNMH["nodes"], "iedub02-lf01": {"platform": "ceos", "role": "leaf", "internet": True}})
     design = Design.model_validate(d)
-    assert "ip route 0.0.0.0/0 172.20.20.1" in render_bare(design)["iedub02-lf01"]
+    assert "ip route 0.0.0.0/0 egress-vrf mgmt 172.20.20.1" in render_bare(design)["iedub02-lf01"]
     nodes = bare_topology(design)["topology"]["nodes"]
     assert nodes["h1"]["exec"] == [NO_INTERNET]          # hosts: only the internet policy
     assert nodes["iedub02-lf01"]["startup-config"] == "configs/iedub02-lf01.cfg"

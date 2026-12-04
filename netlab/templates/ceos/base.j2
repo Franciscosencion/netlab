@@ -3,9 +3,7 @@ username {{ creds.username }} privilege 15 role network-admin secret {{ creds.pa
 !
 service routing protocols model multi-agent
 !
-management api http-commands
-   no shutdown
-!
+{% include "ceos/mgmt.j2" %}
 {% for v in dev.vlans %}
 vlan {{ v.vlan }}
    name {{ v.name }}

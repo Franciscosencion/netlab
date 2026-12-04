@@ -71,6 +71,8 @@ def clab_topology(result: Result, image_overrides: dict[str, str] | None = None)
         if name in result.switches:
             entry["startup-config"] = f"configs/{name}.cfg"
             entry["enforce-startup-config"] = True
+        if nd.platform == "ceos":
+            entry["env"] = {"CLAB_MGMT_VRF": MGMT_VRF}
         if nd.platform == "linux":
             cmds = linux_exec(result, name)
             if cmds:
@@ -81,6 +83,10 @@ def clab_topology(result: Result, image_overrides: dict[str, str] | None = None)
 
 
 # ---------------------------------------------------------------- bare mode
+
+# containerlab puts cEOS management in this VRF, so its default route never competes with the
+# lab's routing; the same VRF the series' templates use for NTP, syslog and DNS
+MGMT_VRF = "mgmt"
 
 BARE_PLATFORMS = {"ceos"}  # platforms with a bare template; others boot with their defaults
 
@@ -107,6 +113,8 @@ def bare_topology(design: Design, image_overrides: dict[str, str] | None = None)
         if nd.platform in BARE_PLATFORMS:
             entry["startup-config"] = f"configs/{name}.cfg"
             entry["enforce-startup-config"] = True
+        if nd.platform == "ceos":
+            entry["env"] = {"CLAB_MGMT_VRF": MGMT_VRF}
         if nd.platform == "linux" and not nd.internet:
             entry["exec"] = [NO_INTERNET]
         nodes[name] = entry

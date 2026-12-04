@@ -311,12 +311,17 @@ sort after it.
 
 ## Internet access
 
+Every cEOS runs its management interface in VRF `mgmt` (containerlab's `CLAB_MGMT_VRF`), with
+SSH and eAPI enabled there. containerlab's management default route therefore stays in that VRF,
+and the default VRF carries only what the lab's routing puts there. It is the same VRF the
+series' templates use for NTP, syslog and DNS.
+
 Per device, off by default, set in the Design side panel.
 
 | | Off | On |
 | --- | --- | --- |
 | Linux host | Keeps routes to 10/8, 172.16/12 and 100.64/10 through the management network and drops its default route. Terminals, SSH and Kubernetes keep working; public addresses do not. | Keeps its default route through the management network |
-| cEOS | No default route (unchanged from earlier versions) | `ip route 0.0.0.0/0 <mgmt_gateway>`, DNS 1.1.1.1 and 8.8.8.8 |
+| cEOS | No default route in the default VRF: Management0 lives in VRF `mgmt`, so its default route never competes with BGP or OSPF defaults | `ip route 0.0.0.0/0 egress-vrf mgmt <mgmt_gateway>`, DNS 1.1.1.1 and 8.8.8.8 through VRF mgmt |
 
 ## Configuring a lab with Ansible
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.0
+- cEOS management moves to VRF `mgmt` (containerlab `CLAB_MGMT_VRF`), with SSH and eAPI enabled
+  there. containerlab's management default route no longer sits in the default VRF, where it
+  beat default routes learned by BGP and kept `default-information originate` from firing.
+- Internet access on a cEOS is now a default route through the management VRF
+  (`egress-vrf mgmt`), with DNS through it.
+- All cEOS templates share one management section (`ceos/mgmt.j2`). The proven fabric configs
+  differ from before only by the management VRF lines.
+
 ## 0.15.2
 - Fixed: campus MLAG stayed Inactive on Clabernetes. The container's firewall dropped MLAG's TCP
   replies (from port 4432), which conntrack in the pod does not mark as established. Core

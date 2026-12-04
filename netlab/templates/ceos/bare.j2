@@ -3,13 +3,5 @@ username {{ creds.username }} privilege 15 role network-admin secret {{ creds.pa
 !
 service routing protocols model multi-agent
 !
-management api http-commands
-   no shutdown
-!
-{% if internet %}
-ip name-server vrf default 1.1.1.1
-ip name-server vrf default 8.8.8.8
-ip route 0.0.0.0/0 {{ mgmt_gateway }}
-!
-{% endif %}
+{% include "ceos/mgmt.j2" %}
 end
