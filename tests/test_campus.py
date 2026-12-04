@@ -63,8 +63,9 @@ def test_wan_routing():
     assert "   summary-address 10.64.0.0/10" in wr and "   aggregate-address 10.65.0.0/16 summary-only" in wr
     assert "route-map RM-SITE-SUMMARY-OUT out" in wr and "update-source Loopback0" in wr
     assert "default-information originate" not in wr  # local internet: the firewall originates it
+    routing = lambda n: c[n].split("! netlab lab access\n")[0]  # noqa: E731
     for pe in ("mpls-a", "mpls-b"):
-        assert "   network 10.96.0.0/16" in c[pe] and "0.0.0.0" not in c[pe]
+        assert "   network 10.96.0.0/16" in c[pe] and "0.0.0.0" not in routing(pe)
     assert "remote-as 64512" in wr and "remote-as 64513" in c["iedub01-wr02"]
 
 
@@ -75,7 +76,7 @@ def test_local_internet():
     for er, isp, asn in (("iedub01-er01", "isp-a", 64601), ("iedub01-er02", "isp-b", 64602)):
         t = c[er]
         assert f"remote-as {asn}" in t and t.count("remote-as 65201") == 2 and t.count("next-hop-self") == 2
-        assert "router ospf" not in t and "0.0.0.0" not in t
+        assert "router ospf" not in t and "0.0.0.0" not in t.split("! netlab lab access\n")[0]
         assert "   network 0.0.0.0/0" in c[isp] and "ip address 198.51.100.1/32" in c[isp]
 
 

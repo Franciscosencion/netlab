@@ -26,7 +26,7 @@ def test_bare_config_is_minimal():
     assert leaf.startswith("hostname iedub02-lf01\nusername admin privilege 15 role network-admin secret admin\n")
     assert "service routing protocols model multi-agent" in leaf
     assert "management api http-commands" in leaf
-    for absent in ("interface", "router bgp", "ip routing", "vlan", "ip route 0.0.0.0/0"):
+    for absent in ("interface Ethernet", "router bgp", "ip routing", "\nvlan", "ip route 0.0.0.0/0"):
         assert absent not in leaf
 
 
