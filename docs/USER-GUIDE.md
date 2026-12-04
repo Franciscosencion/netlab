@@ -311,8 +311,9 @@ sort after it.
 
 ## Internet access
 
-Every cEOS runs its management interface in VRF `mgmt` (containerlab's `CLAB_MGMT_VRF`), with
-SSH and eAPI enabled there. containerlab's management default route therefore stays in that VRF,
+Every cEOS runs its management interface in VRF `mgmt`, with SSH and eAPI enabled there:
+netlab's config moves Management0 into the VRF with `vrf mgmt keep-ip-addresses`, so it keeps the
+address containerlab gives it, and adds the management default route inside the VRF. containerlab's management default route therefore stays in that VRF,
 and the default VRF carries only what the lab's routing puts there. It is the same VRF the
 series' templates use for NTP, syslog and DNS.
 

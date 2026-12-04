@@ -70,3 +70,6 @@ def test_ceos_management_in_its_own_vrf():
     assert "env" not in nodes["h1"]
     cfg = render_configs(r)["iedub02-lf01"]
     assert "management ssh\n   vrf mgmt\n      no shutdown" in cfg and "vrf instance mgmt" in cfg
+    # the interface moves into the VRF and keeps the address containerlab gives it
+    assert "interface Management0\n   vrf mgmt keep-ip-addresses" in cfg
+    assert "ip route vrf mgmt 0.0.0.0/0 172.20.20.1" in cfg

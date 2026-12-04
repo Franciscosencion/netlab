@@ -1,9 +1,16 @@
-{# Management services for every cEOS config. containerlab puts Management0 in VRF mgmt
-   (CLAB_MGMT_VRF), so its default route stays out of the routing table and BGP or OSPF
-   defaults win. Internet access, when ticked, is a default route through that VRF. #}
+{# Management for every cEOS config. Management0 moves into VRF mgmt and keeps the address
+   containerlab gave it (keep-ip-addresses), so its default route stays out of the routing table
+   and BGP or OSPF defaults win. containerlab's CLAB_MGMT_VRF alone does not move the interface
+   when the startup config is enforced. Internet access, when ticked, is a default route through
+   that VRF. #}
 {% set inet = dev.internet if dev is defined else internet %}
 {% set gw = dev.mgmt_gateway if dev is defined else mgmt_gateway %}
 vrf instance mgmt
+!
+interface Management0
+   vrf mgmt keep-ip-addresses
+!
+ip route vrf mgmt 0.0.0.0/0 {{ gw }}
 !
 management api http-commands
    no shutdown

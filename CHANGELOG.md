@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.16.1
+- Fixed: Management0 stayed in the default VRF, because containerlab's CLAB_MGMT_VRF does not
+  move it when the startup config is enforced. Every cEOS config now moves it with
+  `vrf mgmt keep-ip-addresses` (keeping containerlab's address) and adds the management default
+  route inside VRF mgmt.
+
 ## 0.16.0
 - cEOS management moves to VRF `mgmt` (containerlab `CLAB_MGMT_VRF`), with SSH and eAPI enabled
   there. containerlab's management default route no longer sits in the default VRF, where it
