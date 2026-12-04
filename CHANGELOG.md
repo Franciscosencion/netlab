@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.2
+- Fixed: campus MLAG stayed Inactive on Clabernetes. The container's firewall dropped MLAG's TCP
+  replies (from port 4432), which conntrack in the pod does not mark as established. Core
+  switches get an on-boot event handler that lets them in (lab only; proven on the cluster).
+
 ## 0.15.1
 - `scripts/c9s-cluster.sh` lowers Clabernetes' cEOS resource requests to 250m CPU and 1 GiB
   (override with CEOS_CPU / CEOS_MEM), so big labs such as campus-iedub01 (16 cEOS) schedule on

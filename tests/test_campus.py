@@ -167,3 +167,11 @@ def test_internet_edge():
            for x in r.switches[n].routed if x.ip.network.prefixlen == 29}
     assert ips == {"iedub01-ef01": "10.65.253.1/29", "iedub01-ef02": "10.65.253.2/29",
                    "iedub01-er01": "10.65.253.3/29", "iedub01-er02": "10.65.253.4/29"}
+
+
+def test_mlag_replies_let_in_on_the_core_only():
+    c = render_configs(build(*raw()))
+    for n in ("iedub01-cs01", "iedub01-cs02"):
+        lab = c[n].split("! netlab lab access\n")[1]
+        assert "event-handler netlab-mlag-replies" in lab and "--sport 4432 -j ACCEPT" in lab
+    assert "event-handler" not in c["iedub01-wr01"] and "event-handler" not in c["iedub01-as01"]

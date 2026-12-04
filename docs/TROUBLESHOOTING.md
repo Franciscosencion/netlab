@@ -79,6 +79,19 @@ kubectl -n "$NS" patch configs.c9s.run "$NAME" --type merge -p \
 Destroy the lab and deploy it again. A request is only a reservation: cEOS still uses more CPU
 while it boots.
 
+### MLAG stays `Inactive`, negotiation `Connecting`
+
+The peer-link is up and the peers ping each other, but `show mlag` never goes Active. A capture on
+Vlan4094 (`bash sudo tcpdump -ni vlan4094 port 4432`) shows SYNs answered by SYN-ACKs that are
+never acknowledged. Inside the Clabernetes pod, the container's firewall (INPUT policy DROP) drops
+MLAG's TCP replies: EOS lets in MLAG traffic to port 4432 and established connections, but these
+replies come from 4432 and conntrack does not mark them as established. netlab's campus configs
+(0.15.2 and later) add an on-boot event handler that lets them in. By hand, on both peers:
+
+```
+bash sudo iptables -I INPUT 1 -p tcp --sport 4432 -j ACCEPT
+```
+
 ## Labs
 
 ### Devices restart after Destroy
