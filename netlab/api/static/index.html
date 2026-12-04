@@ -161,6 +161,12 @@
       <label>Runtime
         <select id="runtime"></select>
       </label>
+      <label>Configuration
+        <select id="config-mode">
+          <option value="intent">Generated from intent</option>
+          <option value="bare">None: management and SSH only</option>
+        </select>
+      </label>
       <label class="grow">cEOS image
         <input id="img-ceos" placeholder="default from design">
       </label>
@@ -186,6 +192,7 @@
         <h2>SSH from this computer</h2>
         <button id="ssh-toggle">Turn on SSH access</button>
         <a id="ssh-cfg" class="btnlink" hidden download>Download SSH config</a>
+        <a id="ansible-inv" class="btnlink" hidden download>Download Ansible inventory</a>
       </div>
       <p id="ssh-note" class="note">Gives every device a port on localhost, so you can connect from Windows Terminal with ssh. The lab must be deployed.</p>
       <table class="nodes" id="ssh-table" hidden>

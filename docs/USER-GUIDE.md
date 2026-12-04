@@ -52,13 +52,21 @@ this browser. Wheel zooms the topology, dragging empty space pans it.
 
 ### Lab tab
 
-- **Deploy** renders the saved design and intent and runs `containerlab deploy --reconfigure`.
+- **Configuration** chooses what the devices boot with:
+  - *Generated from intent* (default): every switch gets its full config from design and intent.
+  - *None: management and SSH only*: switches boot with their name, the `admin` login, the
+    multi-agent routing model and the management API, and nothing else. Only the design is used,
+    so the intent does not need to be complete or even valid. Hosts get only their internet
+    setting. Use it to configure devices by hand or with your own automation.
+- **Deploy** renders the saved design (and intent) and runs `containerlab deploy --reconfigure`.
   Once deployed, the button reads **Redeploy** and asks first: redeploying restarts every device.
 - **Destroy** runs `containerlab destroy --cleanup`. On Clabernetes netlab then waits for the
   lab's namespace to disappear; if anything lingers it removes the Topology first (so Clabernetes
   stops rebuilding devices), then the devices and the namespace, and logs what it did.
 - The note under the buttons warns when saved changes are not deployed yet.
 - **SSH access** gives every device a localhost port; see [INSTALL.md step 10](INSTALL.md#10-ssh-from-windows).
+- **Download Ansible inventory** (shown while SSH access is on) gives an inventory for the lab;
+  see [Configuring a lab with Ansible](#configuring-a-lab-with-ansible).
 
 ## Design reference (`design.yaml`)
 
@@ -189,6 +197,27 @@ Per device, off by default, set in the Design side panel.
 | --- | --- | --- |
 | Linux host | Keeps routes to 10/8, 172.16/12 and 100.64/10 through the management network and drops its default route. Terminals, SSH and Kubernetes keep working; public addresses do not. | Keeps its default route through the management network |
 | cEOS | No default route (unchanged from earlier versions) | `ip route 0.0.0.0/0 <mgmt_gateway>`, DNS 1.1.1.1 and 8.8.8.8 |
+
+## Configuring a lab with Ansible
+
+Deploy with **Configuration: None**, turn on **SSH access**, and download the inventory. It points
+Ansible at each device's SSH forward on this machine, so run Ansible inside WSL:
+
+```bash
+python3 -m pip install ansible-core
+ansible-galaxy collection install arista.eos ansible.netcommon
+ansible -i dc1-inventory.yml eos -m arista.eos.eos_command -a "commands='show version'"
+```
+
+| Inventory part | Contents |
+| --- | --- |
+| `eos` group | cEOS devices; `ansible.netcommon.network_cli`, `arista.eos.eos`, `admin`/`admin`, enable mode, host keys not checked |
+| `linux_hosts` group | Linux hosts over SSH, if their image runs an SSH server |
+| one group per role | `spine`, `leaf`, `wr`, `as` and so on, from the design |
+| each host | `ansible_host: 127.0.0.1` and its own `ansible_port` |
+
+The inventory carries the lab's default credentials: keep it to the lab. Ports stay the same for
+a lab across redeploys, so the file stays valid; download it again after adding devices.
 
 ## CLI
 

@@ -21,8 +21,9 @@ Linux hosts on Kubernetes, with terminals and SSH to every device.
 | Overlay | None (routed host ports) or EVPN-VXLAN: tenant VRFs, VLAN/VNI, anycast gateway, symmetric IRB, spines as route servers |
 | Hosts | Single-homed, or multihomed to two or more leaves as an all-active EVPN Ethernet Segment with LACP |
 | Per device | Image, role, internet access on or off |
+| Configuration | Generated from intent, or none (management and SSH only) to configure by hand or with Ansible |
 | Web UI | Design canvas (multi-select, zoom, pan), intent editor with field errors, generated configs, deploy/redeploy/destroy with logs, live state, tabbed and pop-out terminals, three themes |
-| Access | Browser terminals; SSH from Windows through localhost ports |
+| Access | Browser terminals; SSH from Windows through localhost ports; Ansible inventory for the lab |
 | Checks | Schema, pool exhaustion, port reuse, interface names, VNI/VLAN uniqueness, BGP session symmetry |
 
 Generated configs are pinned by golden tests: each example must render byte for byte to configs

@@ -25,13 +25,24 @@ from ..engine import EngineError, Result, natural, resolve
 from ..lint import lint
 from ..models import Design
 from ..platforms import PLATFORMS
-from ..render import clab_topology, render_configs, write_lab
+from ..ansible import inventory as ansible_inventory
+from ..render import clab_topology, render_configs, write_bare, write_lab
 from ..runtime import clab_command, exec_hint, kubeconfig, node_status
 from ..forward import ForwardManager, ssh_config
 from ..store import Store, StoreError
 from ..terminal import PtySession, TerminalError, terminal_argv
 
 STATIC = Path(__file__).parent / "static"
+
+
+class UIFiles(StaticFiles):
+    """The web UI's files, rechecked by the browser on every load (a cheap 304 when unchanged),
+    so an updated netlab never runs against JavaScript cached from an older version."""
+
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
 RUNTIMES = ("docker", "c9s", "fake")
 
 
@@ -307,32 +318,45 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
         if jobs.running(name):
             return err(409, "a job is already running for this lab")
         images = {k: v for k, v in (body.get("images") or {}).items() if v}
-        result = build(store, name)
+        config = body.get("config", "intent")
+        if config not in ("intent", "bare"):
+            return err(400, f"unknown config mode {config!r}: use intent or bare")
         if verb == "deploy":
-            problems = lint(result)
-            if problems:
-                return err(400, "lint failed; fix before deploying", problems)
             out = store.lab_dir(name) / "build"
-            if out.exists():
-                shutil.rmtree(out)
-            topo = write_lab(result, out, images)
+            if config == "bare":
+                # management and SSH only: the design alone decides, the intent is not used
+                design_only = store.load_design(name)
+                nodes = sorted(design_only.nodes, key=natural)
+                if out.exists():
+                    shutil.rmtree(out)
+                topo = write_bare(design_only, out, images)
+            else:
+                result = build(store, name)
+                problems = lint(result)
+                if problems:
+                    return err(400, "lint failed; fix before deploying", problems)
+                nodes = sorted(result.design.nodes, key=natural)
+                if out.exists():
+                    shutil.rmtree(out)
+                topo = write_lab(result, out, images)
             _meta_path(store, name).write_text(json.dumps(
                 {"runtime": runtime, "images": images, "revision": store.revision(name),
-                 "topology": str(topo), "at": time.time()}
+                 "topology": str(topo), "config": config, "at": time.time()}
             ))
         else:
             meta = _deployed(store, name)
             if not meta:
                 return err(400, "lab is not deployed")
             runtime, topo = meta["runtime"], Path(meta["topology"])
+            nodes = sorted(store.load_design(name).nodes, key=natural)
             await forwards.stop(name)  # no port-forwards retrying against devices being removed
-        job = jobs.start(name, verb, runtime, topo, sorted(result.design.nodes))
+        job = jobs.start(name, verb, runtime, topo, nodes)
         if verb == "deploy" and forwards.enabled(name):
             async def resume():
                 while job.state == "running":
                     await asyncio.sleep(0.5)
                 if job.state == "succeeded":
-                    await forwards.start(name, runtime, sorted(result.design.nodes, key=natural))
+                    await forwards.start(name, runtime, nodes)
             asyncio.get_running_loop().create_task(resume())
         if verb == "destroy":
             async def forget():
@@ -399,6 +423,19 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
             text = text.replace("UserKnownHostsFile NUL", "UserKnownHostsFile /dev/null")
         return PlainTextResponse(
             text, headers={"content-disposition": f'attachment; filename="netlab-{name}.sshconfig"'}
+        )
+
+    @handle
+    async def ansible_inv(request: Request):
+        name = request.path_params["lab"]
+        design = store.load_design(name)
+        lf = forwards.active(name)
+        if not lf:
+            return err(400, "turn on SSH access first: the inventory points at each device's SSH port")
+        ports = {f.node: f.port for f in lf.forwards.values()}
+        return PlainTextResponse(
+            ansible_inventory(design, ports),
+            headers={"content-disposition": f'attachment; filename="{name}-inventory.yml"'},
         )
 
     async def terminal(ws: WebSocket):
@@ -479,9 +516,10 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
         Route("/api/labs/{lab}/status", status),
         Route("/api/labs/{lab}/ssh", ssh, methods=["GET", "POST"]),
         Route("/api/labs/{lab}/ssh/config", ssh_cfg),
+        Route("/api/labs/{lab}/ansible/inventory", ansible_inv),
         WebSocketRoute("/api/labs/{lab}/nodes/{node}/terminal", terminal),
         Route("/api/labs/{lab}/{verb}", action, methods=["POST"]),
-        Mount("/", StaticFiles(directory=STATIC, html=True)),
+        Mount("/", UIFiles(directory=STATIC, html=True)),
     ]
     app = Starlette(routes=routes, lifespan=lifespan)
     app.state.forwards = forwards

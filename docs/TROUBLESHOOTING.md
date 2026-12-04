@@ -109,5 +109,10 @@ Lab devices are rebuilt with new keys on the same ports. The downloaded SSH conf
 key checks off for lab hosts; with plain `ssh admin@localhost -p ...` remove the old key with
 `ssh-keygen -R "[localhost]:22001"`.
 
-### The page still shows old behaviour after updating
-Restart `netlab serve` (Ctrl+C, run again) and hard-refresh the browser (Ctrl+F5).
+### The page still shows old behaviour after updating, or a button does nothing
+Restart `netlab serve` (Ctrl+C, run again). Since 0.7 the browser rechecks the UI files on every
+load; with an older version, hard-refresh with Ctrl+F5. Before 0.7 a cached script could leave
+buttons such as Destroy doing nothing.
+
+### Ansible: `Download Ansible inventory` is missing or returns an error
+The inventory points at the SSH forwards, so turn on **SSH access** on the Lab tab first.

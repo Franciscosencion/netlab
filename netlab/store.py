@@ -123,6 +123,10 @@ class Store:
             "intent_yaml": (d / "intent.yaml").read_text(),
         }
 
+    def load_design(self, name: str) -> Design:
+        d = self._existing(name)
+        return Design.model_validate(yaml.safe_load((d / "design.yaml").read_text()))
+
     def load(self, name: str) -> tuple[Design, FabricIntent]:
         d = self._existing(name)
         design = Design.model_validate(yaml.safe_load((d / "design.yaml").read_text()))

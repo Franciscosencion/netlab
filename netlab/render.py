@@ -7,6 +7,7 @@ import yaml
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
 from .engine import Result, natural
+from .models import Design
 from .platforms import PLATFORMS
 
 DEFAULT_CREDS = {"username": "admin", "password": "admin"}
@@ -77,6 +78,50 @@ def clab_topology(result: Result, image_overrides: dict[str, str] | None = None)
         nodes[name] = entry
     links = [{"endpoints": [str(l.a), str(l.b)]} for l in d.links]
     return {"name": d.metadata.name, "topology": {"nodes": nodes, "links": links}}
+
+
+# ---------------------------------------------------------------- bare mode
+
+BARE_PLATFORMS = {"ceos"}  # platforms with a bare template; others boot with their defaults
+
+
+def render_bare(design: Design, creds: dict | None = None) -> dict[str, str]:
+    """Minimal configs from the design alone: name, login, management API. No intent needed."""
+    creds = creds or DEFAULT_CREDS
+    tpl = _env.get_template("ceos/bare.j2")
+    return {
+        name: tpl.render(
+            name=name, creds=creds, internet=nd.internet, mgmt_gateway=str(design.mgmt_gateway)
+        )
+        for name, nd in design.nodes.items()
+        if nd.platform in BARE_PLATFORMS
+    }
+
+
+def bare_topology(design: Design, image_overrides: dict[str, str] | None = None) -> dict:
+    nodes: dict[str, dict] = {}
+    for name in sorted(design.nodes, key=natural):
+        nd = design.nodes[name]
+        plat = PLATFORMS[nd.platform]
+        entry: dict = {"kind": plat.clab_kind, "image": design.image_for(name, image_overrides)}
+        if nd.platform in BARE_PLATFORMS:
+            entry["startup-config"] = f"configs/{name}.cfg"
+            entry["enforce-startup-config"] = True
+        if nd.platform == "linux" and not nd.internet:
+            entry["exec"] = [NO_INTERNET]
+        nodes[name] = entry
+    links = [{"endpoints": [str(l.a), str(l.b)]} for l in design.links]
+    return {"name": design.metadata.name, "topology": {"nodes": nodes, "links": links}}
+
+
+def write_bare(design: Design, out_dir: Path, image_overrides: dict[str, str] | None = None) -> Path:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "configs").mkdir(exist_ok=True)
+    for name, text in render_bare(design).items():
+        (out_dir / "configs" / f"{name}.cfg").write_text(text)
+    topo_path = out_dir / f"{design.metadata.name}.clab.yml"
+    topo_path.write_text(yaml.safe_dump(bare_topology(design, image_overrides), sort_keys=False, width=120))
+    return topo_path
 
 
 def write_lab(

@@ -28,7 +28,8 @@ change underneath.
 | `netlab/platforms.py` | Platform catalogue: containerlab kind, default image, interface naming, template folder | hold config text |
 | `netlab/engine.py` | Fit checks, allocation, resolution into `SwitchModel` / `HostModel` | know about files, HTTP or Kubernetes |
 | `netlab/lint.py` | Cross-device checks: duplicate IPs, BGP session symmetry | |
-| `netlab/render.py` | Jinja2 configs, host exec commands, containerlab topology, allocations file | |
+| `netlab/render.py` | Jinja2 configs, host exec commands, containerlab topology, allocations file; bare configs and topology from the design alone | |
+| `netlab/ansible.py` | Ansible inventory from the design and the SSH forward ports | |
 | `netlab/templates/ceos/` | `base`, `interfaces`, `underlay_ebgp` (overlay none), `bgp_evpn`, `main` | contain logic beyond formatting |
 | `netlab/store.py` | File store with a numbered snapshot per save | |
 | `netlab/runtime.py` | containerlab command lines, device status from kubectl/docker JSON | |
@@ -64,17 +65,18 @@ the hand-written configs in `tests/golden/<lab>` that were first proven in a run
 | PUT | `/api/labs/{lab}/design` | Save design (JSON); 422 with field errors |
 | PUT | `/api/labs/{lab}/intent` | Save intent (YAML text); 422 with field errors |
 | POST | `/api/labs/{lab}/render` | Configs, allocations, lint, topology, per-switch summary |
-| POST | `/api/labs/{lab}/deploy`, `/destroy` | Start a job: `{runtime, images}`; 409 if one is running |
+| POST | `/api/labs/{lab}/deploy`, `/destroy` | Start a job: `{runtime, images, config}` (`config`: `intent` or `bare`); 409 if one is running |
 | GET | `/api/labs/{lab}/job` | Latest job with log |
 | GET | `/api/labs/{lab}/status` | Per-device state and shell hints |
 | GET, POST | `/api/labs/{lab}/ssh` | SSH forwards: status, `{enabled: true/false}` |
 | GET | `/api/labs/{lab}/ssh/config` | OpenSSH config snippet (`?os=linux` for `/dev/null`) |
+| GET | `/api/labs/{lab}/ansible/inventory` | Ansible inventory for the running lab; 400 until SSH access is on |
 | WS | `/api/labs/{lab}/nodes/{node}/terminal?cols=&rows=` | Terminal. Client sends `{"t":"in","d":...}` and `{"t":"resize","cols","rows"}`; server sends raw bytes |
 
 ## Runtime details
 
 - **Deploy** writes `build/` fresh, records `build/deployed.json` (runtime, images, revision,
-  topology path), then runs `sudo -n [CLAB_KUBECONFIG=...] containerlab [--runtime c9s] deploy -t
+  topology path, config mode), then runs `sudo -n [CLAB_KUBECONFIG=...] containerlab [--runtime c9s] deploy -t
   ... --reconfigure` with passwordless sudo for containerlab only.
 - **Status** on c9s reads `kubectl get pods -n c9s-<lab> -o json`; pod names are
   `<node>-<replicaset>-<pod>`. On Docker it reads `docker ps --filter label=containerlab=<lab>`.
@@ -88,6 +90,9 @@ the hand-written configs in `tests/golden/<lab>` that were first proven in a run
   100 per lab from 22000, kept in `~/.netlab/labs/<lab>/ssh.json`.
 - **Internet off** for hosts keeps private ranges via the management gateway and deletes the
   default route; deleting it outright could cut the pod's path to the Kubernetes API.
+
+- **UI files** are served with `Cache-Control: no-cache`, so the browser revalidates them on every
+  load and never runs JavaScript cached from an older version.
 
 ## Known limits of the current version
 

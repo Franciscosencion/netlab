@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+- Deploy without configuration: **Configuration: None** boots switches with only their name,
+  login, routing model and management API, from the design alone (the intent is not used).
+- Ansible inventory download for a running lab, pointing at each device's SSH forward:
+  `eos` group with `network_cli` and `arista.eos.eos`, Linux hosts, one group per role.
+- The browser rechecks the UI files on every load, so an update can no longer leave stale
+  JavaScript running (the cause of Destroy appearing to do nothing after an update).
+
 ## 0.6.0
 - Themes: Light, Charcoal, Dark brown; terminals and pop-out windows follow the theme.
 - Destroy on Clabernetes is verified: waits for the lab namespace to go, removes a leftover

@@ -62,6 +62,7 @@ async function boot() {
     `<option value="${r}">${r === "c9s" ? "Clabernetes (Kubernetes)" : r === "docker" ? "Docker" : "Simulated"}</option>`).join("");
   $("#runtime").value = storageGet("runtime", S.system.runtimes[0]);
   if (!S.system.runtimes.includes($("#runtime").value)) $("#runtime").value = S.system.runtimes[0];
+  $("#config-mode").value = storageGet("config-mode", "intent") === "bare" ? "bare" : "intent";
   $("#img-ceos").value = storageGet("img-ceos", S.system.runtimes[0] === "c9s" ? "kind-registry:5000/ceos:4.36.3.2M" : "");
   $("#new-example").innerHTML = '<option value="">Empty lab</option>' +
     S.system.examples.map(e => `<option value="${e}">Example: ${e}</option>`).join("");
@@ -850,6 +851,10 @@ async function refreshSsh(toggle) {
   cfg.hidden = !r.enabled;
   cfg.href = `/api/labs/${S.lab}/ssh/config`;
   cfg.setAttribute("download", `netlab-${S.lab}.sshconfig`);
+  const inv = $("#ansible-inv");
+  inv.hidden = !r.enabled;
+  inv.href = `/api/labs/${S.lab}/ansible/inventory`;
+  inv.setAttribute("download", `${S.lab}-inventory.yml`);
   $("#ssh-table").hidden = !r.enabled;
   $("#ssh-note").className = "note";
   $("#ssh-note").textContent = r.enabled
@@ -884,9 +889,10 @@ async function act(verb) {
     if (!confirm("You have unsaved changes. Deploy the last saved version?")) return;
   }
   const images = { ceos: $("#img-ceos").value.trim() };
-  storageSet("runtime", $("#runtime").value); storageSet("img-ceos", images.ceos);
+  const config = $("#config-mode").value;
+  storageSet("runtime", $("#runtime").value); storageSet("img-ceos", images.ceos); storageSet("config-mode", config);
   try {
-    S.job = await api("POST", `/api/labs/${S.lab}/${verb}`, { runtime: $("#runtime").value, images });
+    S.job = await api("POST", `/api/labs/${S.lab}/${verb}`, { runtime: $("#runtime").value, images, config });
     drawJob();
   } catch (e) {
     $("#joblog").textContent = [e.message, ...e.details.map(detailText)].join("\n");
@@ -935,7 +941,8 @@ function drawLab() {
   const note = $("#deploy-note");
   if (S.deployed) {
     const stale = S.deployed.revision < S.revision;
-    note.textContent = `Deployed revision ${S.deployed.revision} on ${S.deployed.runtime}.` +
+    const how = S.deployed.config === "bare" ? " with no configuration (management and SSH only)" : "";
+    note.textContent = `Deployed revision ${S.deployed.revision} on ${S.deployed.runtime}${how}.` +
       (stale ? ` Saved revision ${S.revision} has changes that are not deployed yet.` : "");
     note.className = "note" + (stale ? " warn" : "");
   } else {
