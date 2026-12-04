@@ -11,7 +11,7 @@ from netlab.render import clab_topology, render_configs
 
 EX = Path(__file__).resolve().parent.parent / "examples" / "campus-iedub01"
 GOLDEN = Path(__file__).resolve().parent / "golden" / "campus"
-OUTSIDE = ("iedub01-ef01", "iedub01-er01", "iedub01-er02", "isp-a", "isp-b")
+OUTSIDE = ("iedub01-ef01", "iedub01-ef02", "iedub01-es01", "iedub01-es02", "iedub01-er01", "iedub01-er02", "isp-a", "isp-b")
 
 
 def raw():
@@ -29,6 +29,7 @@ def backhauled():
     d["links"] = [l for l in d["links"] if not any(x.startswith(OUTSIDE) for x in l)]
     i["spec"]["campus"]["internet"] = "backhaul"
     i["spec"]["campus"]["isps"] = {}
+    i["spec"]["campus"].pop("edge_subnet")
     return d, i
 
 
@@ -117,7 +118,8 @@ def _drop_link(d, a, b):
     (lambda d, i: _repoint(d, "iedub01-wr02:eth1", "mpls-a:eth2"), "both use mpls-a"),
     (lambda d, i: _repoint(d, "iedub01-er02:eth2", "isp-a:eth2"), "both use isp-a"),
     (lambda d, i: _drop_link(d, "iedub01-wr01:eth1", "mpls-a"), "exactly one MPLS provider"),
-    (lambda d, i: _drop_link(d, "iedub01-er01:eth3", "iedub01-er02"), "need a link between them"),
+    (lambda d, i: [_drop_link(d, f"iedub01-es01:eth4{n}", "iedub01-es02") for n in (7, 8)], "edge VLAN trunk"),
+    (lambda d, i: _drop_link(d, "iedub01-er02:eth1", "iedub01-es02"), "exactly one link to an external switch"),
     (lambda d, i: i["spec"]["campus"]["wan"]["providers"].pop("mpls-b"), "add it to wan.providers"),
     (lambda d, i: _drop_link(d, "iedub01-as01:eth50", "iedub01-cs02"), "uplink to both core switches"),
     (lambda d, i: [_drop_link(d, "iedub01-cs01:eth1", "iedub01-cs02"), _drop_link(d, "iedub01-cs01:eth2", "iedub01-cs02")], "MLAG peer-link"),
@@ -136,8 +138,11 @@ def test_design_errors(change, message):
     (lambda c: c.update(internet_asn=65101), "must all differ"),
     (lambda c: c["isps"].update({"isp-b": 64512}), "must all differ"),
     (lambda c: c.update(isps={}), "local internet needs isps"),
+    (lambda c: c.pop("edge_subnet"), "local internet needs edge_subnet"),
+    (lambda c: c.update(edge_vlan=10), "also a campus VLAN"),
+    (lambda c: c.update(edge_subnet="10.65.0.0/29"), "overlaps"),
     (lambda c: c["access_ports"].update(vlan=77), "not one of the campus VLANs"),
-    (lambda c: c.update(site_block="10.200.0.0/16", loopbacks="10.200.255.0/24", p2p="10.200.254.0/24",
+    (lambda c: c.update(site_block="10.200.0.0/16", loopbacks="10.200.255.0/24", p2p="10.200.254.0/24", edge_subnet="10.200.253.0/29",
                         vlans=[{"id": 10, "name": "x", "subnet": "10.200.0.0/24"}], access_ports={"vlan": 10}),
      "inside the WAN summary"),
 ])
@@ -146,3 +151,19 @@ def test_intent_errors(patch, message):
     patch(i["spec"]["campus"])
     with pytest.raises(ValueError, match=message):
         build(d, i)
+
+
+def test_internet_edge():
+    r = build(*raw())
+    c = render_configs(r)
+    es = c["iedub01-es01"]
+    assert "ip routing" not in es and "   switchport access vlan 100" in es
+    assert es.count("channel-group 1 mode active") == 2
+    # ef01 is the primary: iBGP to both routers and the default into OSPF; ef02 only addressed and in OSPF
+    assert c["iedub01-ef01"].count("remote-as 65201") == 2 and "default-information originate" in c["iedub01-ef01"]
+    ef2 = c["iedub01-ef02"]
+    assert "router bgp" not in ef2 and "default-information" not in ef2 and "router ospf 1" in ef2
+    ips = {n: str(x.ip) for n in ("iedub01-ef01", "iedub01-ef02", "iedub01-er01", "iedub01-er02")
+           for x in r.switches[n].routed if x.ip.network.prefixlen == 29}
+    assert ips == {"iedub01-ef01": "10.65.253.1/29", "iedub01-ef02": "10.65.253.2/29",
+                   "iedub01-er01": "10.65.253.3/29", "iedub01-er02": "10.65.253.4/29"}

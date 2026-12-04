@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0
+- Campus internet edge: firewall pair (ef01/ef02) and external switch pair (es01/es02) between
+  the firewalls and the external routers. The external switches carry one edge VLAN over a
+  two-member trunk; firewalls and routers connect with routed ports in `edge_subnet`. iBGP
+  between the external routers and from each to the primary firewall; the other firewall is
+  conceptual (addressed, in OSPF, no BGP). Each firewall has a routed link to both cores.
+- New role external-switch, code `es`, Ansible group external_switch.
+
 ## 0.14.0
 - Campus WAN and internet with true redundancy: each WAN router on its own MPLS provider and
   each external router on its own ISP, with an ASN per provider and ISP (`wan.providers`,

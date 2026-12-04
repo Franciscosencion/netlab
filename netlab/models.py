@@ -299,6 +299,10 @@ class CampusIntent(Strict):
     internet_asn: int = Field(65201, ge=1, le=4294967295)  # external firewall and routers (iBGP)
     # lab ISP routers (role isp) and their ASNs: one ISP per external router, never the same ISP twice
     isps: dict[str, int] = {}
+    # internet edge: the external switches carry one VLAN between the firewalls and the external
+    # routers, whose ports on it are routed ports in edge_subnet (firewalls first, then routers)
+    edge_vlan: int = Field(100, ge=2, le=4000)
+    edge_subnet: IPv4Network | None = None
     # lab only: an address every ISP (or, backhauled, every provider) holds, standing in for the internet
     internet_test_address: IPv4Address = IPv4Address("198.51.100.1")
     virtual_mac: str = Field("00:1c:73:00:00:99", pattern=r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
@@ -307,6 +311,7 @@ class CampusIntent(Strict):
     wan_router_role: str = "wan-router"
     firewall_role: str = "external-firewall"
     internet_router_role: str = "external-router"
+    external_switch_role: str = "external-switch"
     provider_role: str = "provider"
     isp_role: str = "isp"
 
@@ -322,7 +327,13 @@ class CampusIntent(Strict):
                 raise ValueError(f"{name} {vid} is not one of the campus VLANs")
         if self.internet == "local" and not self.isps:
             raise ValueError("local internet needs isps: the ISP routers and their ASNs")
+        if self.internet == "local" and self.edge_subnet is None:
+            raise ValueError("local internet needs edge_subnet: the routed ports of the firewalls and external routers")
         inside = [("loopbacks", self.loopbacks), ("p2p", self.p2p)] + [(f"VLAN {v.name}", v.subnet) for v in self.vlans]
+        if self.edge_subnet is not None:
+            inside.append(("edge_subnet", self.edge_subnet))
+        if self.edge_vlan in ids:
+            raise ValueError(f"edge_vlan {self.edge_vlan} is also a campus VLAN")
         for name, net in inside:
             if not net.subnet_of(self.site_block):
                 raise ValueError(f"{name} {net} is outside site_block {self.site_block}")

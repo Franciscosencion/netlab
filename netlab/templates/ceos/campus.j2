@@ -17,7 +17,7 @@ logging vrf {{ dev.mgmt_vrf }} host {{ server }}
 ip name-server vrf {{ dev.mgmt_vrf }} {{ server }}
 {% endfor %}
 !
-{% if dev.kind in ("core", "access") %}
+{% if dev.kind in ("core", "access", "external-switch") %}
 {% for v in dev.vlans %}
 vlan {{ v.id }}
    name {{ v.name }}
@@ -39,7 +39,7 @@ spanning-tree mst 0 priority 4096
 {% endif %}
 !
 {% endif %}
-{% if dev.kind != "access" %}
+{% if dev.kind not in ("access", "external-switch") %}
 ip routing
 !
 {% endif %}
@@ -82,7 +82,14 @@ interface {{ m }}
 !
 {% endfor %}
 {% endfor %}
-{% for i in dev.user_ports %}
+{% for i in dev.user_ports if dev.kind == "external-switch" %}
+interface {{ i.name }}
+   description {{ i.description }}
+   switchport access vlan {{ dev.data_vlan }}
+   spanning-tree portfast
+!
+{% endfor %}
+{% for i in dev.user_ports if dev.kind != "external-switch" %}
 interface {{ i.name }}
    description {{ i.description }}
    switchport trunk native vlan {{ dev.data_vlan }}

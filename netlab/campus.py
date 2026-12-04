@@ -124,7 +124,7 @@ def resolve_campus(design: Design, intent: FabricIntent) -> Result:
     c: CampusIntent = intent.spec.campus  # type: ignore[assignment]
     kinds = {c.core_role: "core", c.access_role: "access", c.wan_router_role: "wan-router",
              c.firewall_role: "firewall", c.internet_router_role: "internet-router",
-             c.provider_role: "provider", c.isp_role: "isp"}
+             c.external_switch_role: "external-switch", c.provider_role: "provider", c.isp_role: "isp"}
     by_kind: dict[str, list[str]] = {k: [] for k in kinds.values()}
     for n in sorted(design.nodes, key=natural):
         nd = design.nodes[n]
@@ -139,12 +139,13 @@ def resolve_campus(design: Design, intent: FabricIntent) -> Result:
         raise EngineError(f"a collapsed core needs exactly two devices with role {c.core_role!r} (an MLAG pair)")
     if not by_kind["wan-router"]:
         raise EngineError(f"a campus needs at least one device with role {c.wan_router_role!r}")
-    if c.internet == "local" and len(by_kind["firewall"]) != 1:
-        raise EngineError(f"local internet needs one device with role {c.firewall_role!r}")
-    if c.internet == "local" and not by_kind["internet-router"]:
-        raise EngineError(f"local internet needs at least one device with role {c.internet_router_role!r}")
-    if c.internet == "backhaul" and (by_kind["firewall"] or by_kind["internet-router"] or by_kind["isp"]):
-        raise EngineError("internet is backhauled: remove the external firewall, routers and ISPs, or set internet: local")
+    if c.internet == "local":
+        for k, role in (("firewall", c.firewall_role), ("internet-router", c.internet_router_role),
+                        ("external-switch", c.external_switch_role)):
+            if not by_kind[k]:
+                raise EngineError(f"local internet needs at least one device with role {role!r}")
+    if c.internet == "backhaul" and any(by_kind[k] for k in ("firewall", "internet-router", "isp", "external-switch")):
+        raise EngineError("internet is backhauled: remove the external firewalls, switches, routers and ISPs, or set internet: local")
     for kind, table, what in (("provider", c.wan.providers, "wan.providers"), ("isp", c.isps, "isps")):
         for n in by_kind[kind]:
             if n not in table:
@@ -171,13 +172,19 @@ def resolve_campus(design: Design, intent: FabricIntent) -> Result:
                 other = next(k for k, v in upstream.items() if v == ups[0])
                 raise EngineError(f"{n} and {other} both use {ups[0]}: give each its own {what} for redundancy")
             upstream[n] = ups[0]
-    ers = by_kind["internet-router"]
-    for n in ers:
-        if not any(p in by_kind["firewall"] for _, p, _ in peers[n]):
-            raise EngineError(f"{n} needs a link to the external firewall")
-        for m in ers:
+    # internet edge: every firewall and external router on exactly one external switch; the
+    # external switches joined by their trunk, so the edge VLAN is one segment
+    ers, efs, ess = by_kind["internet-router"], by_kind["firewall"], by_kind["external-switch"]
+    edge_port: dict[str, tuple[str, str, str]] = {}
+    for n in efs + ers:
+        on = [(i, p, pi) for i, p, pi in peers[n] if p in ess]
+        if len(on) != 1:
+            raise EngineError(f"{n} needs exactly one link to an external switch, found {len(on)}")
+        edge_port[n] = on[0]
+    for n in ess:
+        for m in ess:
             if m != n and not any(p == m for _, p, _ in peers[n]):
-                raise EngineError(f"{n} and {m} need a link between them for their iBGP session")
+                raise EngineError(f"{n} and {m} need links between them for the edge VLAN trunk")
     sort_if = lambda n: (lambda t: PLATFORMS[design.nodes[n].platform].iface_sort_key(t[0]))  # noqa: E731
 
     # loopbacks: cores, WAN routers, firewall, internet router (the provider has none)
@@ -192,7 +199,6 @@ def resolve_campus(design: Design, intent: FabricIntent) -> Result:
 
     # routed links get a /31 each, in link order; then the core pair's two peering VLANs
     routed_kinds = {("core", "wan-router"), ("core", "firewall"), ("wan-router", "provider"),
-                    ("firewall", "internet-router"), ("internet-router", "internet-router"),
                     ("internet-router", "isp")}
     p2p = _P2P(c.p2p)
     routed: dict[str, list[RoutedIf]] = {n: [] for n in kind_of}
@@ -221,12 +227,28 @@ def resolve_campus(design: Design, intent: FabricIntent) -> Result:
                 bgp[me.node].append({"ip": other, "asn": c.isps[peer.node] if up else c.internet_asn,
                                      "peer": peer.node, "out_policy": up,
                                      "description": f"{peer.node} {'ISP' if up else 'customer'}"})
-            if {km, kp} <= {"firewall", "internet-router"} and km != kp or km == kp == "internet-router":
-                # iBGP full mesh of the firewall and external routers, over their links; the routers
-                # set next-hop-self, since their ISP links are not known inside
-                bgp[me.node].append({"ip": other, "asn": c.internet_asn, "peer": peer.node,
-                                     "next_hop_self": km == "internet-router", "out_policy": km == "firewall",
-                                     "description": f"{peer.node} {'internet router' if kp == 'internet-router' else 'firewall'}"})
+    # the edge segment: routed ports of the firewalls and external routers in one subnet; iBGP
+    # between the external routers and from each to the primary firewall (the first), the routers
+    # with next-hop-self since their ISP links are not known inside
+    if efs:
+        hosts_it = c.edge_subnet.hosts()  # type: ignore[union-attr]
+        edge_ip: dict[str, IPv4Interface] = {}
+        for n in efs + ers:
+            try:
+                edge_ip[n] = IPv4Interface(f"{next(hosts_it)}/{c.edge_subnet.prefixlen}")  # type: ignore[union-attr]
+            except StopIteration:
+                raise EngineError(f"edge_subnet {c.edge_subnet} is too small for the firewalls and routers") from None
+            i, p, pi = edge_port[n]
+            routed[n].append(RoutedIf(name=native(n, i), ip=edge_ip[n],
+                                      description=f"to {p} {pi} (internet edge, VLAN {c.edge_vlan})"))
+        primary = efs[0]
+        for n in ers:
+            for m in [primary] + [x for x in ers if x != n]:
+                bgp[n].append({"ip": str(edge_ip[m].ip), "asn": c.internet_asn, "peer": m, "next_hop_self": True,
+                               "out_policy": False,
+                               "description": f"{m} {'primary firewall' if m == primary else 'internet router'}"})
+            bgp[primary].append({"ip": str(edge_ip[n].ip), "asn": c.internet_asn, "peer": n, "out_policy": True,
+                                 "description": f"{n} internet router"})
     for n, rs in routed.items():
         rs.sort(key=lambda r: PLATFORMS[design.nodes[n].platform].iface_sort_key(r.name.replace("Ethernet", "eth")))
     core1, core2 = by_kind["core"]
@@ -307,9 +329,22 @@ def resolve_campus(design: Design, intent: FabricIntent) -> Result:
     for n in wrs:
         make(n, "wan-router", ospf=True, default_originate=backhaul, bgp_asn=c.asn, bgp=bgp[n],
              summary_into_ospf=str(c.wan.summary), aggregate=True, out_policy=True, asn=c.asn)
-    for n in by_kind["firewall"]:
-        make(n, "firewall", ospf=True, default_originate=True, bgp_asn=c.internet_asn, bgp=bgp[n],
-             aggregate=True, out_policy=True, asn=c.internet_asn)
+    for idx, n in enumerate(efs):
+        if idx == 0:  # primary: iBGP to the external routers, the default into OSPF
+            make(n, "firewall", ospf=True, default_originate=True, bgp_asn=c.internet_asn, bgp=bgp[n],
+                 aggregate=True, out_policy=True, asn=c.internet_asn)
+        else:  # the rest of the pair: addressed and in OSPF, no BGP (conceptual standby)
+            make(n, "firewall", ospf=True)
+    for n in ess:
+        lags, edge = [], []
+        for i, p, pi in sorted(peers[n], key=sort_if(n)):
+            if p in ess:
+                lags.append(native(n, i))
+            elif p in efs + ers:
+                edge.append(Interface(name=native(n, i), clab_name=i, kind="edge", description=f"to {p} {pi}"))
+        make(n, "external-switch", vlans=[CampusVlanModel(id=c.edge_vlan, name="internet-edge")],
+             vlan_list=str(c.edge_vlan), data_vlan=c.edge_vlan, user_ports=edge,
+             lags=[Lag(id=1, description=f"to {', '.join(x for x in ess if x != n)}", members=lags)] if lags else [])
     test = {"name": "Loopback100", "ip": f"{c.internet_test_address}/32", "description": "internet test address (lab)"}
     for n in by_kind["internet-router"]:
         make(n, "internet-router", bgp_asn=c.internet_asn, bgp=bgp[n], asn=c.internet_asn)

@@ -127,12 +127,16 @@ Start a new lab from **campus-iedub01** for a single-building campus with a coll
   campus goes to the WAN as one BGP summary (`site_block`). The core does not summarise.
 - **Redundancy**: every WAN router has its own MPLS provider and every external router its own
   ISP. netlab refuses a design where two of them share one.
-- **Internet**, `internet: local`: the external firewall (`external-firewall`) runs OSPF to the
-  core and iBGP to every external router (`external-router`); the external routers peer with
-  each other too (a full mesh, so they need a link between them) and set next-hop-self. Each
-  external router learns the default from its ISP; the firewall puts it into OSPF as a type 5
-  external. Only the campus summary goes out to the ISPs. `internet: backhaul`: no firewall,
-  external routers or ISPs; the default comes over the WAN and the WAN routers put it into OSPF.
+- **Internet**, `internet: local`: the external firewalls (`external-firewall`) have routed
+  links to both cores in OSPF. The external switches (`external-switch`) carry one edge VLAN
+  (`edge_vlan`) over a trunk between them; the firewalls and external routers (`external-router`)
+  connect to them with routed ports in `edge_subnet` (firewalls first, then routers), so there is
+  no Layer 2 loop. The external routers peer iBGP with each other and with the primary firewall
+  (the first), with next-hop-self; each learns the default from its own ISP, and the primary
+  firewall puts it into OSPF as a type 5 external. Only the campus summary goes out to the ISPs.
+  The firewalls are conceptual in the lab: the others in the pair are addressed and in OSPF, with
+  no BGP. `internet: backhaul`: no firewalls, external switches, routers or ISPs; the default
+  comes over the WAN and the WAN routers put it into OSPF.
 - **Lab stand-ins**: `provider` routers play the MPLS providers and `isp` routers the ISPs, each
   listed with its ASN (`wan.providers`, `isps`). Every provider announces `wan.lab_prefixes` (the
   DC and another site); every ISP announces the default and holds the internet test address,
@@ -141,7 +145,8 @@ Start a new lab from **campus-iedub01** for a single-building campus with a coll
 
 Key intent fields: `site_block`, `loopbacks`, `p2p` (all inside the site block), `vlans` (id,
 name, subnet), `access_ports`, `asn` (WAN routers), `wan` (`provider_asn`, `summary`,
-`lab_prefixes`), `internet`, `internet_asn` (firewall and external routers), `isps`.
+`lab_prefixes`), `internet`, `internet_asn` (external routers and primary firewall), `isps`,
+`edge_vlan`, `edge_subnet`.
 
 ## Roles
 
@@ -153,6 +158,7 @@ Choose Custom… to type any other role.
 | --- | --- | --- | --- |
 | `external-router` | External router | `er` | `external_router` |
 | `external-firewall` | External firewall, facing an untrusted network such as the internet | `ef` | `external_firewall` |
+| `external-switch` | External switch | `es` | `external_switch` |
 | `wan-router` | WAN router | `wr` | `wan_router` |
 | `internal-firewall` | Internal firewall | `if` | `internal_firewall` |
 | `core` | Core switch | `cs` | `core_switch` |
