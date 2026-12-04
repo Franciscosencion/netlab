@@ -1,0 +1,24 @@
+apiVersion: netlab.io/v1
+kind: Design
+metadata:
+  name: branch-ieork01
+# Medium branch, Cork (ieork01), cabled as in the Network Infrastructure Design series,
+# Part 1 (automation/inventory/group_vars/branch_medium.yml). No intent: deploy it with
+# Configuration "None", turn on SSH access, and configure it with the series' playbooks.
+# h1 and h2 are test hosts on the first user access port of each access switch.
+defaults:
+  ceos: {image: "ceos:4.36.3.2M"}
+nodes:
+  ieork01-wr01: {platform: ceos, role: wan-router, ui: {x: 200, y: 60}}
+  ieork01-wr02: {platform: ceos, role: wan-router, ui: {x: 520, y: 60}}
+  ieork01-as01: {platform: ceos, role: access, ui: {x: 200, y: 260}}
+  ieork01-as02: {platform: ceos, role: access, ui: {x: 520, y: 260}}
+  h1: {platform: linux, role: host, ui: {x: 200, y: 440}}
+  h2: {platform: linux, role: host, ui: {x: 520, y: 440}}
+links:
+  - [ieork01-wr01:eth3, ieork01-as01:eth49]
+  - [ieork01-wr01:eth4, ieork01-as02:eth49]
+  - [ieork01-wr02:eth3, ieork01-as01:eth50]
+  - [ieork01-wr02:eth4, ieork01-as02:eth50]
+  - [ieork01-as01:eth1, h1:eth1]
+  - [ieork01-as02:eth1, h2:eth1]

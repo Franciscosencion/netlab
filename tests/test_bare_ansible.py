@@ -145,3 +145,20 @@ async def test_ui_files_are_revalidated(tmp_path):
                  "root_path": "", "headers": [], "client": ("t", 1), "server": ("t", 80)}
         await app(scope, receive, send)
         assert headers.get("cache-control") == "no-cache", path
+
+
+def test_branch_example_matches_the_series(tmp_path):
+    from netlab.store import Store
+    store = Store(tmp_path)
+    lab = store.create("cork", "branch-ieork01")
+    design = Design.model_validate(yaml.safe_load(lab["design_yaml"]))
+    assert render_bare(design)["ieork01-wr01"].startswith("hostname ieork01-wr01\n")
+    ports = {n: 22001 + i for i, n in enumerate(design.nodes)}
+    groups = yaml.safe_load(inventory(design, ports))["all"]["children"]
+    # the groups the series' playbooks expect, and the test hosts kept out of the site
+    assert set(groups["wan_router"]["hosts"]) == {"ieork01-wr01", "ieork01-wr02"}
+    assert set(groups["access_switch"]["hosts"]) == {"ieork01-as01", "ieork01-as02"}
+    assert set(groups["site_ieork01"]["hosts"]) == {"ieork01-wr01", "ieork01-wr02", "ieork01-as01", "ieork01-as02"}
+    # the cabling plan of branch_medium.yml
+    links = {(l.a.node, l.a.iface, l.b.node, l.b.iface) for l in design.links}
+    assert ("ieork01-wr02", "eth4", "ieork01-as02", "eth50") in links

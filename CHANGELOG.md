@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+- New starting point, branch-ieork01: the Cork medium branch of the Network Infrastructure
+  Design series, with the series' names and cabling and a test host on each access switch.
+  It has no intent: deploy it with Configuration None and configure it with the series' playbooks.
+- Examples can be design only; a new lab from one starts with a blank intent.
+
 ## 0.8.2
 - Roles for the rest of the series' compact codes: external router (er), external firewall (ef)
   and internal firewall (if). Arrange stacks them from the untrusted edge down: er, ef, wr, if,

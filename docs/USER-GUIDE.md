@@ -69,6 +69,14 @@ this browser. Wheel zooms the topology, dragging empty space pans it.
 - **Download Ansible inventory** (shown while SSH access is on) gives an inventory for the lab;
   see [Configuring a lab with Ansible](#configuring-a-lab-with-ansible).
 
+## The series' branch lab
+
+Start a new lab from **branch-ieork01** to get the Cork medium branch of the Network Infrastructure
+Design series: ieork01-wr01/wr02 and ieork01-as01/as02, cabled as in the series, plus test hosts
+h1 and h2 on Ethernet1 of each access switch. Deploy it with **Configuration: None**, turn on SSH
+access, download the inventory, and follow "Trying it in a lab" in the series repository's
+automation README.
+
 ## Roles
 
 A device's role decides its tier when you press Arrange, its Ansible group, and, for switches in

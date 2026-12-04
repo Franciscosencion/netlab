@@ -144,11 +144,15 @@ class Store:
             if not (src / "design.yaml").exists():
                 raise StoreError(f"unknown example {example!r}")
             design = yaml.safe_load((src / "design.yaml").read_text())
-            intent = yaml.safe_load((src / "intent.yaml").read_text())
             design["metadata"]["name"] = name
-            intent["metadata"]["name"] = name
-            intent["spec"]["design"] = name
-            design_text, intent_text = _dump(design), _dump(intent)
+            design_text = _dump(design)
+            if (src / "intent.yaml").exists():
+                intent = yaml.safe_load((src / "intent.yaml").read_text())
+                intent["metadata"]["name"] = name
+                intent["spec"]["design"] = name
+                intent_text = _dump(intent)
+            else:  # a design-only example, made to be deployed with no configuration
+                intent_text = blank_intent(name)
         else:
             design_text, intent_text = blank_design(name), blank_intent(name)
         d.mkdir(parents=True)
