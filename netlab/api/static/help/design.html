@@ -1,5 +1,6 @@
 <nav class="help-nav" aria-label="Design guide sections">
   <a href="#d-basics">What the design is</a>
+  <a href="#d-labs">Labs: new, switch, delete</a>
   <a href="#d-devices">Adding devices</a>
   <a href="#d-cables">Cabling</a>
   <a href="#d-select">Selecting and moving</a>
@@ -17,6 +18,18 @@
 nothing about addresses or routing: that is the intent. A design on its own can still be deployed
 with <b>Configuration: None</b> on the Lab tab, to configure by hand or with Ansible.</p>
 <p>Each lab keeps one design. Every save is a new revision.</p>
+</section>
+
+<section id="d-labs">
+<h3>Labs: new, switch, delete</h3>
+<p>The controls at the top left work on whole labs, from any tab:</p>
+<table class="help-table">
+<tbody>
+<tr><td><b>Lab list</b></td><td>Switches to another lab. Unsaved design changes are not carried over; netlab asks first.</td></tr>
+<tr><td><b>New lab</b></td><td>Creates a lab, empty or from a starting point (a data center fabric, the Cork branch, the Dublin campus) with its design and intent.</td></tr>
+<tr><td><b>Delete lab</b></td><td>Removes the lab in view: design, intent and every revision. It cannot be undone. A deployed lab must be destroyed on the Lab tab first.</td></tr>
+</tbody>
+</table>
 </section>
 
 <section id="d-devices">
