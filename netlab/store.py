@@ -42,8 +42,9 @@ def design_to_yaml(design: Design) -> str:
     if data.get("mgmt_gateway") == "172.20.20.1":
         data.pop("mgmt_gateway")
     for n in data["nodes"].values():
-        if not n.get("internet"):
-            n.pop("internet", None)
+        for flag in ("internet", "mlag"):
+            if not n.get(flag):
+                n.pop(flag, None)
     return _dump(data)
 
 

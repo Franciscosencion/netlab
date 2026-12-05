@@ -157,6 +157,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .link line.cable { stroke-width: 3; stroke-linecap: round; }
 .link.fabric line.cable { stroke: var(--fabric); }
 .link.access line.cable { stroke: var(--access); }
+.link.peer line.cable { stroke: var(--fabric); stroke-dasharray: 7 4; }
 .link line.hit { stroke: transparent; stroke-width: 14; cursor: pointer; }
 .link.selected line.cable { stroke-width: 5; }
 .link text { font-size: 11px; fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
@@ -270,6 +271,8 @@ dialog h2 { font-size: 16px; color: var(--ink); }
 .zoombar button { border: 0; padding: 3px 9px; min-width: 30px; font-variant-numeric: tabular-nums; }
 .zoombar button:hover { background: var(--paper); }
 .zoombar .zl { min-width: 52px; color: var(--ink-2); font-size: 12.5px; }
+.node .mlag-badge rect { fill: none; stroke: var(--fabric); stroke-width: 1.1; }
+.node .mlag-badge text { fill: var(--fabric); font-size: 9px; font-weight: 600; text-anchor: middle; }
 .node .globe circle, .node .globe ellipse, .node .globe line { fill: none; stroke: var(--fabric); stroke-width: 1.1; }
 label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; }
 label.check input { width: 16px; height: 16px; margin: 0; }

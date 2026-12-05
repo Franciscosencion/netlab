@@ -63,7 +63,8 @@ No cluster yet? `netlab serve --fake-runtime` runs the whole UI with simulated d
 ```text
 netlab/            engine, API, web UI, CLI
 examples/          phase0 (routed), evpn1 (EVPN-VXLAN), evpnmh (EVPN multihoming),
-                   evpnmlag (EVPN-VXLAN with MLAG leaf pairs)
+                   evpnmlag (EVPN-VXLAN with MLAG leaf pairs),
+                   evpnmix (MLAG and EVPN multihoming in one fabric)
 labs/reference/    hand-written reference labs and their check scripts
 scripts/           install-tools.sh, c9s-cluster.sh, lab-check.sh
 tests/             pytest suite, golden configs, browser checks (tests/ui)

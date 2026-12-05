@@ -84,10 +84,11 @@ elsewhere; nothing is stored until you save.</p>
 <tr><td><b>Role</b></td><td>Pick from the dropdown, or <b>Custom…</b> to type your own. Decides what the intent does with the device, its Ansible group and its tier.</td></tr>
 <tr><td><b>Image</b></td><td>Leave empty to use the lab's image (Lab tab); set it to run this device on another.</td></tr>
 <tr><td><b>Internet access</b></td><td>Gives the device a default route out through the management network, for package installs or tests.</td></tr>
+<tr><td><b>MLAG leaf</b></td><td>Switches only. Tick both leaves of a data center pair and cable them to each other: those cables become the MLAG peer-link (dashed) and the leaves show an MLAG badge. Hosts cabled to both leaves get an MLAG port-channel; hosts cabled to two unticked leaves get EVPN multihoming. See the Intent guide.</td></tr>
 <tr><td><b>Ports</b> (a cable)</td><td>The port at each end.</td></tr>
 </tbody>
 </table>
-<p>With several devices selected, the panel sets role and internet access for all of them at once,
+<p>With several devices selected, the panel sets role, internet access and MLAG leaf for all of them at once,
 or removes them.</p>
 </section>
 

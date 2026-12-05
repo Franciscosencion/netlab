@@ -176,7 +176,8 @@ function naturalCmp(a, b) { return a.localeCompare(b, undefined, { numeric: true
 
 function linkKind(l) {
   const a = S.design.nodes[l.a.node], b = S.design.nodes[l.b.node];
-  return a && b && a.platform !== "linux" && b.platform !== "linux" ? "fabric" : "access";
+  if (!(a && b && a.platform !== "linux" && b.platform !== "linux")) return "access";
+  return a.mlag && b.mlag ? "peer" : "fabric";
 }
 
 function nextIface(node) {
@@ -235,6 +236,12 @@ function faceplate(g, name, n, st) {
     el("circle", { r: 5.5 }, gl);
     el("ellipse", { rx: 2.4, ry: 5.5 }, gl);
     el("line", { x1: -5.5, x2: 5.5, y1: 0, y2: 0 }, gl);
+  }
+  if (n.mlag) {
+    const b = el("g", { class: "mlag-badge", transform: `translate(${NODE_W - 40},28)` }, g);
+    el("title", {}, b).textContent = "MLAG leaf";
+    el("rect", { width: 30, height: 13, rx: 3 }, b);
+    const t = el("text", { x: 15, y: 9.8 }, b); t.textContent = "MLAG";
   }
   el("circle", { class: `led ${st}`, cx: NODE_W - 13, cy: 14, r: 5.5 }, g);
 }
@@ -512,6 +519,7 @@ function flushInspector() {
 }
 
 const INTERNET_HELP = "Lets the device reach public addresses through the management network.";
+const MLAG_HELP = "Data center leaf in an MLAG pair: tick both leaves and cable them to each other (the peer-link). Unticked leaves dual-home hosts with EVPN multihoming.";
 
 function drawInspector() {
   const box = $("#inspector");
@@ -527,10 +535,17 @@ function drawInspector() {
       <p class="hint">Drag any of them to move them together.</p>
       ${rolePicker(roles.length === 1 ? roles[0] : "")}
       <label class="check"><input type="checkbox" id="i-net"> Internet access</label>
+      ${nodes.every(n => n.platform !== "linux") ? `<label class="check"><input type="checkbox" id="i-mlag"> MLAG leaf</label>` : ""}
       <div class="row"><button id="i-del" class="danger">Remove ${names.length} devices</button></div>`;
     const cb = $("#i-net");
     cb.checked = net === nodes.length; cb.indeterminate = net > 0 && net < nodes.length;
     cb.addEventListener("change", () => { nodes.forEach(n => { n.internet = cb.checked; }); markDirty(); drawCanvas(); });
+    const mc = $("#i-mlag");
+    if (mc) {
+      const ml = nodes.filter(n => n.mlag).length;
+      mc.checked = ml === nodes.length; mc.indeterminate = ml > 0 && ml < nodes.length;
+      mc.addEventListener("change", () => { nodes.forEach(n => { n.mlag = mc.checked; }); markDirty(); drawCanvas(); });
+    }
     wireRolePicker(v => { nodes.forEach(n => { n.role = v; }); markDirty(); drawCanvas(); });
     $("#i-del").addEventListener("click", removeSelected);
     return;
@@ -545,6 +560,8 @@ function drawInspector() {
       <label>Image<input id="i-image" value="${n.image || ""}" placeholder="${(S.design.defaults && S.design.defaults[n.platform] && S.design.defaults[n.platform].image) || S.platforms[n.platform].image}"></label>
       <label class="check"><input type="checkbox" id="i-net" ${n.internet ? "checked" : ""}> Internet access</label>
       <p class="hint">${INTERNET_HELP}</p>
+      ${n.platform !== "linux" ? `<label class="check"><input type="checkbox" id="i-mlag" ${n.mlag ? "checked" : ""}> MLAG leaf</label>
+      <p class="hint">${MLAG_HELP}</p>` : ""}
       <div class="row"><button id="i-del" class="danger">Remove device</button></div>
       <p class="msg" id="i-msg"></p>`;
     $("#i-name").addEventListener("change", e => renameNode(name, e.target.value.trim()));
@@ -554,6 +571,7 @@ function drawInspector() {
     });
     $("#i-image").addEventListener("input", e => { n.image = e.target.value.trim() || null; markDirty(); });
     $("#i-net").addEventListener("change", e => { n.internet = e.target.checked; markDirty(); drawCanvas(); });
+    if ($("#i-mlag")) $("#i-mlag").addEventListener("change", e => { n.mlag = e.target.checked; markDirty(); drawCanvas(); });
     $("#i-del").addEventListener("click", removeSelected);
     if (!S.platforms[n.platform].rendered) setMsg($("#i-msg"), "Configs for XRd come in a later phase. Rendering stops at this device.", "bad");
     return;
@@ -562,7 +580,7 @@ function drawInspector() {
     const l = S.design.links[S.selLink];
     if (!l) return;
     box.innerHTML = `
-      <h2>${linkKind(l) === "fabric" ? "Fabric link" : "Host link"}</h2>
+      <h2>${{ fabric: "Fabric link", peer: "MLAG peer-link", access: "Host link" }[linkKind(l)]}</h2>
       <div class="ends">
         <label>${l.a.node}<input id="i-a" value="${l.a.iface}"></label>
         <label>${l.b.node}<input id="i-b" value="${l.b.iface}"></label>
@@ -624,7 +642,7 @@ function addNode(platform) {
       if (x >= 0 && y >= 0 && free(x, y)) { spot = { x, y }; break search; }
     }
   }
-  S.design.nodes[name] = { platform, role, image: null, internet: false, ui: spot };
+  S.design.nodes[name] = { platform, role, image: null, internet: false, mlag: false, ui: spot };
   markDirty();
   S.sel = new Set([name]); S.selLink = null;
   drawCanvas(); drawInspector();

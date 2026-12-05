@@ -71,7 +71,7 @@ def test_host_across_two_pairs_is_rejected():
     d = raw("design.yaml")
     d["links"] = [l for l in d["links"] if l != ["iedub02-lf02:eth10", "h1:eth2"]]
     d["links"].append(["iedub02-lf03:eth12", "h1:eth2"])
-    with pytest.raises(EngineError, match="two leaves of one MLAG pair"):
+    with pytest.raises(EngineError, match="dual-homed to the two leaves of its pair"):
         build(d)
 
 
@@ -82,10 +82,24 @@ def test_leaf_with_two_peers_is_rejected():
         build(d)
 
 
-def test_mlag_needs_evpn_overlay():
+def test_mlag_leaf_must_be_a_vtep():
     i = raw("intent.yaml")
-    i["spec"]["overlay"] = {"type": "none", "dual_homing": "mlag"}
-    i["spec"]["networks"] = [n | {"name": n["name"]} for t in i["spec"].pop("tenants") for n in t["networks"]]
+    i["spec"]["overlay"]["vtep_roles"] = ["spine"]
+    i["spec"]["overlay"]["route_server_roles"] = ["leaf"]
+    with pytest.raises(EngineError, match="MLAG pairs are VTEPs"):
+        build(intent=i)
+
+
+def test_marked_leaf_without_peer_is_rejected():
+    d = raw("design.yaml")
+    d["nodes"]["iedub02-lf02"]["mlag"] = False   # lf01 still marked, its cabled neighbour not
+    with pytest.raises(EngineError, match="lf01 is marked MLAG but has no MLAG peer"):
+        build(d)
+
+
+def test_dual_homing_option_is_gone():
+    i = raw("intent.yaml")
+    i["spec"]["overlay"]["dual_homing"] = "mlag"
     with pytest.raises(ValidationError):
         FabricIntent.model_validate(i)
 
@@ -97,14 +111,53 @@ def test_p2p_pool_too_small_for_peerings():
         build(intent=i)
 
 
-def test_default_stays_evpn_multihoming():
-    i = raw("intent.yaml")
-    del i["spec"]["overlay"]["dual_homing"]
-    r = build(intent=copy.deepcopy(i))
-    assert r.switches["iedub02-lf01"].mlag is None
-    assert r.switches["iedub02-lf01"].port_channels[0].esi
+def test_unmarked_leaves_cabled_together_stay_a_fabric_link():
+    d = raw("design.yaml")
+    for n in d["nodes"].values():
+        n.pop("mlag", None)
+    r = build(d)
+    lf01 = r.switches["iedub02-lf01"]
+    assert lf01.mlag is None
+    assert lf01.port_channels[0].esi
+    assert any(n.peer_node == "iedub02-lf02" for n in lf01.bgp_neighbors)
 
 
 def test_lint_accepts_shared_vtep_of_a_pair():
     from netlab.lint import lint
     assert lint(build()) == []
+
+
+# ---------------------------------------------------------------- mixed: one MLAG pair, one ES pair
+
+MIX = ROOT / "examples" / "evpnmix"
+
+
+def mix(name: str) -> dict:
+    return yaml.safe_load((MIX / name).read_text())
+
+
+@pytest.mark.parametrize("node", NODES)
+def test_evpnmix_configs_match_golden(node):
+    r = build(mix("design.yaml"), mix("intent.yaml"))
+    assert render_configs(r)[node] == (Path(__file__).parent / "golden" / "evpnmix" / f"{node}.cfg").read_text()
+
+
+def test_mix_pair_runs_mlag_and_other_leaves_run_evpn_multihoming():
+    sw = build(mix("design.yaml"), mix("intent.yaml")).switches
+    assert sw["iedub02-lf01"].mlag.peer == "iedub02-lf02"
+    assert sw["iedub02-lf01"].vtep == sw["iedub02-lf02"].vtep
+    assert sw["iedub02-lf01"].asn == sw["iedub02-lf02"].asn
+    assert sw["iedub02-lf03"].mlag is None and sw["iedub02-lf04"].mlag is None
+    assert sw["iedub02-lf03"].vtep != sw["iedub02-lf04"].vtep
+    assert sw["iedub02-lf03"].asn != sw["iedub02-lf04"].asn
+    assert [p.mlag for p in sw["iedub02-lf01"].port_channels] == [10]
+    assert [p.esi for p in sw["iedub02-lf03"].port_channels] == ["0000:0000:0000:0000:0011"]
+    assert sw["iedub02-lf03"].port_channels == sw["iedub02-lf04"].port_channels
+
+
+def test_mix_host_from_mlag_leaf_to_es_leaf_is_rejected():
+    d = mix("design.yaml")
+    d["links"] = [l for l in d["links"] if l != ["iedub02-lf02:eth10", "h1:eth2"]]
+    d["links"].append(["iedub02-lf03:eth12", "h1:eth2"])
+    with pytest.raises(EngineError, match="dual-homed to the two leaves of its pair"):
+        build(d, mix("intent.yaml"))

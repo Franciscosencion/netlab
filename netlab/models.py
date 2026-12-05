@@ -30,6 +30,7 @@ class NodeDef(Strict):
     role: str
     image: str | None = None
     internet: bool = False  # reach public addresses through the management network
+    mlag: bool = False  # data center leaf: part of an MLAG pair with the leaf it is cabled to
     ui: dict | None = None  # canvas position etc.; ignored by the engine
 
 
@@ -157,10 +158,6 @@ class Overlay(Strict):
     vtep_roles: list[str] = []
     route_server_roles: list[str] = []
     anycast_mac: str = Field("00:1c:73:00:00:99", pattern=r"^([0-9a-f]{2}:){5}[0-9a-f]{2}$")
-    # How a host cabled to two leaves is attached: an all-active EVPN Ethernet Segment
-    # (evpn-multihoming), or an MLAG port-channel on a leaf pair (mlag: two VTEPs cabled to each
-    # other form a pair with a shared VTEP address and ASN).
-    dual_homing: Literal["evpn-multihoming", "mlag"] = "evpn-multihoming"
 
 
 class Network(Strict):
@@ -421,8 +418,6 @@ class FabricIntent(Strict):
             raise ValueError("network names must be unique")
         if spec.overlay.type == "none" and spec.tenants:
             raise ValueError("tenants need overlay type evpn-vxlan")
-        if spec.overlay.dual_homing == "mlag" and spec.overlay.type != "evpn-vxlan":
-            raise ValueError("dual_homing mlag needs overlay type evpn-vxlan")
         if spec.overlay.type == "evpn-vxlan":
             if spec.networks:
                 raise ValueError("with evpn-vxlan, put networks inside tenants")

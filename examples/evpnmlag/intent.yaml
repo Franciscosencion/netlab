@@ -18,7 +18,6 @@ spec:
     vtep_roles: [leaf]
     route_server_roles: [spine]
     anycast_mac: "00:1c:73:00:00:99"
-    dual_homing: mlag
   tenants:
     - name: blue
       l3vni: 50001

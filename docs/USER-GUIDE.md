@@ -32,7 +32,7 @@ The theme picker (top right) switches between Light, Charcoal and Dark brown.
 | Cable two devices | **Connect**, then click two devices (two clicks per cable; press Connect again to stop). The next free port on each side is used; change it in the side panel. |
 | Select | Click. Add or remove with Shift-click or Ctrl-click. Drag a box on empty canvas. Ctrl+A selects all. Escape clears. |
 | Move | Drag a device; every selected device moves with it |
-| Edit several | With several selected, the side panel sets Role and Internet access for all of them, or removes them |
+| Edit several | With several selected, the side panel sets Role, Internet access and MLAG leaf for all of them, or removes them |
 | Edit a field | Role changes apply when you pick one; image and port changes apply as you type; a name applies when you leave the field. Clicking elsewhere keeps what you typed; nothing is lost before you save. |
 | Zoom | Mouse wheel, the − / + buttons, or + and - keys. Click the percentage for 100%, **Fit** to see everything |
 | Pan | Hold Space (or the middle mouse button) and drag |
@@ -230,6 +230,7 @@ links:
 | `role` | Joins the design to the intent. Switch roles must appear in `pools.asn`. |
 | `image` | Overrides the platform default for this device |
 | `internet` | Default `false`. See [Internet access](#internet-access). |
+| `mlag` | Default `false`. Data center leaf in an MLAG pair. See [MLAG leaf pairs](#mlag-leaf-pairs). |
 | `ui` | Canvas position, written by the UI |
 | `links` | `node:interface` pairs, containerlab names (`eth1` on cEOS and Linux, `Gi0-0-0-0` on XRd). Each port can carry one link. |
 
@@ -258,7 +259,6 @@ spec:
     vtep_roles: [leaf]              # default: last role in pools.asn
     route_server_roles: [spine]     # default: first role in pools.asn
     anycast_mac: "00:1c:73:00:00:99"
-    dual_homing: evpn-multihoming   # or: mlag (leaf pairs)
   tenants:
     - name: blue
       l3vni: 50001
@@ -314,8 +314,11 @@ multihomed host cabled to a non-VTEP, two hosts with the same `lag_id`.
 
 ### MLAG leaf pairs
 
-With `overlay.dual_homing: mlag`, two leaves (VTEPs) cabled to each other form an MLAG pair and
-their links become the peer-link. Example: `examples/evpnmlag` (two pairs, two spines).
+MLAG is chosen in the design, pair by pair: set `mlag: true` on two leaves (the **MLAG leaf**
+checkbox on the Design tab) and cable them to each other; those links become the peer-link.
+Leaves without it keep EVPN multihoming, so a fabric can mix both. Examples:
+`examples/evpnmlag` (two MLAG pairs) and `examples/evpnmix` (one MLAG pair, one EVPN multihoming
+pair).
 
 | Per pair | Value |
 | --- | --- |
@@ -326,9 +329,10 @@ their links become the peer-link. Example: `examples/evpnmlag` (two pairs, two s
 | VTEP | one shared Loopback1 address (the first leaf's offset); `vxlan virtual-router encapsulation mac-address mlag-system-id` |
 | Dual-homed host | Port-Channel N with `mlag N` on both leaves (N as above), `bond0` on the host |
 
-Rejected: `mlag` without `evpn-vxlan`, a leaf cabled to two other leaves, a host dual-homed to
-leaves of different pairs, a `p2p` pool with no room for the peerings. In the lab, MLAG leaves get
-the `netlab-mlag-replies` event handler (TROUBLESHOOTING.md).
+Rejected: an MLAG leaf that is not a VTEP, an MLAG leaf with no MLAG peer cabled to it or with
+two, a host on an MLAG leaf dual-homed anywhere but its pair, a `p2p` pool with no room for the
+peerings. Two unmarked leaves cabled together keep an ordinary routed fabric link. In the lab,
+MLAG leaves get the `netlab-mlag-replies` event handler (TROUBLESHOOTING.md).
 
 ## Allocation rules
 

@@ -183,26 +183,40 @@ class _Ctx:
     def is_switch(self, node: str) -> bool:
         return PLATFORMS[self.design.nodes[node].platform].is_switch
 
-    @property
-    def mlag(self) -> bool:
-        return self.evpn and self.intent.spec.overlay.dual_homing == "mlag"
+    def is_mlag(self, node: str) -> bool:
+        return self.design.nodes[node].mlag
 
     def peer_link(self, link: Link) -> bool:
-        """With MLAG, a link between two VTEPs is a peer-link, not a fabric link."""
-        return self.mlag and self.is_vtep(link.a.node) and self.is_vtep(link.b.node)
+        """A link between two leaves both marked MLAG is a peer-link, not a fabric link."""
+        return self.is_mlag(link.a.node) and self.is_mlag(link.b.node)
 
     def mlag_pairs(self) -> list[tuple[str, str]]:
-        """Leaf pairs: VTEPs cabled to each other, in natural order. Each leaf has one peer."""
-        if not self.mlag:
+        """Leaf pairs: two MLAG-marked VTEPs cabled to each other, in natural order."""
+        marked = sorted((n for n in self.design.nodes if self.is_mlag(n)), key=natural)
+        if not marked:
             return []
-        peers: dict[str, set[str]] = {}
+        for n in marked:
+            if not self.is_switch(n):
+                raise EngineError(f"{n}: only switches can be MLAG leaves")
+            if not self.is_vtep(n):
+                raise EngineError(
+                    f"{n} is marked MLAG: MLAG pairs are VTEPs of an evpn-vxlan fabric "
+                    f"(VTEP roles: {', '.join(self.vtep_roles) if self.evpn else 'none, overlay is not evpn-vxlan'})"
+                )
+        peers: dict[str, set[str]] = {n: set() for n in marked}
         for link in self.design.links:
             if self.peer_link(link):
-                peers.setdefault(link.a.node, set()).add(link.b.node)
-                peers.setdefault(link.b.node, set()).add(link.a.node)
+                peers[link.a.node].add(link.b.node)
+                peers[link.b.node].add(link.a.node)
         for n, ps in peers.items():
+            if not ps:
+                raise EngineError(
+                    f"{n} is marked MLAG but has no MLAG peer: cable it to one other leaf marked MLAG"
+                )
             if len(ps) > 1:
-                raise EngineError(f"{n} is cabled to {', '.join(sorted(ps, key=natural))}: an MLAG leaf has one peer")
+                raise EngineError(
+                    f"{n} is cabled to {', '.join(sorted(ps, key=natural))}: an MLAG leaf has one peer"
+                )
         return sorted({tuple(sorted((n, next(iter(ps))), key=natural)) for n, ps in peers.items()},
                       key=lambda p: natural(p[0]))
 
@@ -483,12 +497,12 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
                         f"host {att.host}: {sw_ep.node} is not a VTEP "
                         f"(VTEP roles: {', '.join(ctx.vtep_roles)})"
                     )
-            if multi and ctx.mlag:
-                leaves = [sw.node for sw, _ in uplinks]
+            leaves = [sw.node for sw, _ in uplinks]
+            if multi and any(ctx.is_mlag(n) for n in leaves):
                 if len(leaves) != 2 or ctx.peer_of(leaves[0]) != leaves[1]:
                     raise EngineError(
-                        f"host {att.host}: with dual_homing mlag, cable it to the two leaves of one "
-                        f"MLAG pair (found {', '.join(leaves)})"
+                        f"host {att.host}: a host on an MLAG leaf is dual-homed to the two leaves "
+                        f"of its pair, not across pairs or to other leaves (found {', '.join(leaves)})"
                     )
                 lag = lag_ids[att.host]
                 for sw_ep, host_ep in uplinks:

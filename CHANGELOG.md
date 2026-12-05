@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.21.0
+- MLAG is chosen per leaf pair in the design: an **MLAG leaf** checkbox on the Design tab
+  (`mlag: true` on the node). Two ticked leaves cabled to each other form a pair; unticked leaves
+  keep EVPN multihoming, so one fabric can mix both. Replaces `overlay.dual_homing` from 0.20.0.
+- The canvas marks MLAG leaves with a badge and draws peer-links dashed; the link panel names them.
+- Clear errors for a ticked leaf with no peer, a ticked leaf that is not a VTEP, and a host
+  dual-homed from an MLAG leaf to a leaf outside its pair.
+- New example `evpnmix` (one MLAG pair, one EVPN multihoming pair); browser check `ui_mlag`.
+
 ## 0.20.0
 - EVPN-VXLAN with MLAG: `overlay.dual_homing: mlag`. Leaves cabled to each other form a pair:
   peer-link Port-Channel1000, MLAG on VLAN 4094, iBGP underlay on VLAN 4093 (both /31s from
