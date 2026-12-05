@@ -4,8 +4,8 @@ Draw a network, declare what it should do, and get a running lab of Arista cEOS 
 Linux hosts on Kubernetes, with terminals and SSH to every device.
 
 - **Design**: which devices exist and how they are cabled, drawn in the browser.
-- **Intent**: what the network should do (address and ASN pools, eBGP underlay, EVPN-VXLAN
-  tenants, which host joins which network), written once in vendor-neutral YAML.
+- **Intent**: what the network should do, written once in vendor-neutral YAML: a data center
+  fabric (address and ASN pools, eBGP underlay, EVPN-VXLAN tenants), a branch site or a campus.
 - **netlab** allocates addresses and ASNs, generates every device's config, and deploys the lab
   with [containerlab](https://containerlab.dev) on
   [Clabernetes](https://github.com/clabernetes/clabernetes) (or plain Docker).
@@ -17,17 +17,20 @@ Linux hosts on Kubernetes, with terminals and SSH to every device.
 | Area | Supported |
 | --- | --- |
 | Devices | Arista cEOS (configs generated), Linux hosts; Cisco XRd can be drawn and deployed, configs come later |
-| Underlay | eBGP with ECMP, one ASN per spine tier, one per leaf |
-| Overlay | None (routed host ports) or EVPN-VXLAN: tenant VRFs, VLAN/VNI, anycast gateway, symmetric IRB, spines as route servers |
+| Data center | eBGP underlay with ECMP; overlay none (routed host ports) or EVPN-VXLAN: tenant VRFs, VLAN/VNI, anycast gateway, symmetric IRB, spines as route servers |
 | Hosts | Single-homed, or multihomed to two or more leaves as an all-active EVPN Ethernet Segment with LACP |
-| Per device | Image, role, internet access on or off |
-| Configuration | Generated from intent, or none (management and SSH only) to configure by hand or with Ansible |
+| Branch | Medium branch of the Network Infrastructure Design series: VLANs in VRFs, VRRP gateways, rapid-pvst, phone-trunk user ports; identical to the series' Ansible output |
+| Campus | Collapsed core (MLAG pair, anycast gateways), access port-channels, OSPF, WAN routers with eBGP to their own MPLS provider, local internet (firewall pair, external switches, external routers each on its own ISP) or backhauled |
+| Per device | Image, role from the series' catalogue (or your own), internet access on or off; optional series naming standard check |
+| Management | cEOS management in its own VRF (`mgmt`), so lab routing never competes with the management default |
+| Configuration | Generated from intent, or none (management and SSH only) to configure by hand or with Ansible (inventory groups match the series' playbooks) |
 | Web UI | Design canvas (multi-select, zoom, pan), intent editor with field errors, generated configs, deploy/redeploy/destroy with logs, live state, tabbed and pop-out terminals, three themes |
 | Access | Browser terminals; SSH from Windows through localhost ports; Ansible inventory for the lab |
 | Checks | Schema, pool exhaustion, port reuse, interface names, VNI/VLAN uniqueness, BGP session symmetry |
 
-Generated configs are pinned by golden tests: each example must render byte for byte to configs
-that were first written by hand and proven in a running lab.
+Generated configs are pinned by golden tests: data center examples render byte for byte to
+configs first proven in a running lab, branch configs to the series' own Ansible output, and the
+campus to configs proven on the cluster.
 
 ## Quick start
 
