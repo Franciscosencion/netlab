@@ -1085,6 +1085,28 @@ $("#new-form").addEventListener("submit", async ev => {
   } catch (e) { setMsg($("#new-msg"), e.message, "bad"); }
 });
 $("#lab-select").addEventListener("change", e => e.target.value && openLab(e.target.value));
+
+// Delete the lab in view. A deployed lab must be destroyed first, or its devices would keep
+// running with nothing left in netlab to destroy them; the server refuses it too.
+$("#delete-lab").addEventListener("click", async () => {
+  if (!S.lab) return;
+  const name = S.lab;
+  if (S.deployed) {
+    alert(`Lab ${name} is deployed. Destroy it on the Lab tab first, then delete it.`);
+    return;
+  }
+  if (!confirm(`Delete lab ${name}? Its design, intent and every revision are removed. This cannot be undone.`)) return;
+  try {
+    await api("DELETE", `/api/labs/${name}`);
+  } catch (e) {
+    alert(`Could not delete ${name}: ${e.message}`);
+    return;
+  }
+  closeAllTerms();
+  S.designDirty = false; S.lab = null;
+  storageSet("lab", "");
+  await loadLabs(null);
+});
 $$(".tabs button").forEach(b => b.addEventListener("click", () => showView(b.dataset.view)));
 window.addEventListener("beforeunload", ev => { if (S.designDirty) { ev.preventDefault(); ev.returnValue = ""; } });
 

@@ -270,8 +270,13 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
     async def lab(request: Request):
         name = request.path_params["lab"]
         if request.method == "DELETE":
+            store.read(name)  # 404 for a lab that does not exist
             if jobs.running(name):
-                return err(409, "a job is running for this lab")
+                return err(409, "a job is running for this lab: wait for it to finish")
+            if _deployed(store, name):
+                # deleting the files would leave its devices running with nothing in netlab to destroy them
+                return err(409, f"lab {name} is deployed: destroy it on the Lab tab first")
+            await forwards.stop(name, forget=True)
             store.delete(name)
             return JSONResponse({"deleted": name})
         data = store.read(name)

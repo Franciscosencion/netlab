@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.19.0
+- Delete lab: a button beside New lab removes the lab in view (design, intent, revisions) after a
+  confirmation, then opens the next lab, or New lab when none is left.
+- The server refuses to delete a deployed lab (destroy it first) or one with a job running, and
+  stops its SSH forwards when it deletes.
+
 ## 0.18.0
 - Guides for every tab: Design (devices, cabling, selection, side panel, roles, naming standard,
   saving, keys), Configs (generation, checks, summary table, reading a config), Lab (deploying,

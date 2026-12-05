@@ -186,3 +186,37 @@ async def test_campus_example_renders(client):
     assert st == 200 and r["ok"] and r["kind"] == "campus"
     assert r["switches"]["iedub01-wr01"]["bgp_asn"] == 65101
     assert "Po1000 MLAG peer-link" in r["switches"]["iedub01-cs01"]["links"]
+
+
+
+@pytest.mark.anyio
+async def test_delete_lab(client):
+    await client.post("/api/labs", {"name": "gone", "example": "phase0"})
+    st, r = await client.delete("/api/labs/gone")
+    assert st == 200 and r["deleted"] == "gone"
+    st, labs = await client.get("/api/labs")
+    assert "gone" not in [l["name"] for l in labs]
+    st, _ = await client.delete("/api/labs/gone")
+    assert st == 404
+
+
+@pytest.mark.anyio
+async def test_deployed_lab_cannot_be_deleted(client):
+    await client.post("/api/labs", {"name": "busy", "example": "phase0"})
+    st, _ = await client.post("/api/labs/busy/deploy", {"runtime": "fake", "config": "intent"})
+    assert st == 202
+    for _ in range(50):
+        await anyio.sleep(0.1)
+        st, job = await client.get("/api/labs/busy/job")
+        if job["state"] != "running":
+            break
+    st, r = await client.delete("/api/labs/busy")
+    assert st == 409 and "destroy it" in str(r)
+    await client.post("/api/labs/busy/destroy", {"runtime": "fake"})
+    for _ in range(50):
+        await anyio.sleep(0.1)
+        st, lab = await client.get("/api/labs/busy")
+        if not lab.get("deployed"):
+            break
+    st, r = await client.delete("/api/labs/busy")
+    assert st == 200

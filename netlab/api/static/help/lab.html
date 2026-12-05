@@ -3,6 +3,7 @@
   <a href="#l-options">Runtime, configuration, image</a>
   <a href="#l-state">Devices and the job log</a>
   <a href="#l-destroy">Redeploying and destroying</a>
+  <a href="#l-delete">Deleting a lab</a>
   <a href="#l-ssh">SSH from this computer</a>
   <a href="#l-ansible">Ansible</a>
   <a href="#l-trouble">When a deploy fails</a>
@@ -44,6 +45,13 @@ summary table, for when something goes wrong.</p>
 revision, so each restarts and loses anything you configured by hand. netlab asks first.</p>
 <p><b>Destroy</b> removes the lab and waits until Kubernetes has really let go of it, so the next
 deploy starts clean. Avoid pressing Deploy while a job is still running.</p>
+</section>
+
+<section id="l-delete">
+<h3>Deleting a lab</h3>
+<p><b>Delete lab</b>, beside New lab at the top, removes the lab in view from netlab: its design,
+intent and every revision. It cannot be undone. A deployed lab must be destroyed first, so no
+devices are left running with nothing in netlab to remove them; netlab says so if you try.</p>
 </section>
 
 <section id="l-ssh">

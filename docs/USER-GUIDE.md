@@ -69,6 +69,12 @@ this browser. Wheel zooms the topology, dragging empty space pans it.
 - **Download Ansible inventory** (shown while SSH access is on) gives an inventory for the lab;
   see [Configuring a lab with Ansible](#configuring-a-lab-with-ansible).
 
+## Deleting a lab
+
+**Delete lab**, beside New lab, removes the lab in view: design, intent and every revision. Destroy a
+deployed lab first; netlab refuses to delete one that is still deployed, so its devices are never
+left running unseen. From the API: `DELETE /api/labs/<lab>` (409 while deployed or while a job runs).
+
 ## Built-in guides
 
 Every tab has a guide: press **Guide** at the top right, or F1. Each opens at the start of that
