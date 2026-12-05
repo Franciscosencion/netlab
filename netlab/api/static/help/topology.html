@@ -1,0 +1,48 @@
+<nav class="help-nav" aria-label="Topology guide sections">
+  <a href="#t-map">The live map</a>
+  <a href="#t-terms">Terminals</a>
+  <a href="#t-layout">Docking and pop-out</a>
+  <a href="#t-keys">Keys</a>
+</nav>
+<div class="help-body">
+
+<section id="t-map">
+<h3>The live map</h3>
+<p>The running lab, drawn as in the design, with a light for each device's state: green running,
+amber starting, grey stopped, red unknown (Kubernetes did not report on it). Stopped devices are
+dimmed and cannot be clicked. Scroll to zoom, drag to pan, <b>Fit</b> to see it all.</p>
+</section>
+
+<section id="t-terms">
+<h3>Terminals</h3>
+<p><b>Click a running device</b> to open a terminal on it in a new tab: the EOS CLI on a switch, a
+shell on a Linux host. Each click opens another tab, so you can watch <code>show</code> output in one
+session while changing config in another.</p>
+<p>Terminals reach the device directly through Kubernetes, not through the network, so they keep
+working while you break the lab's routing or management on purpose. If a device restarts, press
+<b>Reconnect</b>.</p>
+</section>
+
+<section id="t-layout">
+<h3>Docking and pop-out</h3>
+<ul>
+<li><b>Dock bottom</b> / <b>Dock right</b> moves the terminals under or beside the map.</li>
+<li>Drag the bar between map and terminals to resize them; the choice is remembered.</li>
+<li><b>Pop out</b> opens the current terminal in its own window, for a second screen.</li>
+</ul>
+</section>
+
+<section id="t-keys">
+<h3>Keys</h3>
+<table class="help-table">
+<tbody>
+<tr><td><b>Enter</b> on a tab</td><td>Show that terminal</td></tr>
+<tr><td><b>Delete</b> on a tab</td><td>Close that terminal</td></tr>
+<tr><td><b>Arrow keys</b> on the resize bar</td><td>Resize; with Shift, in bigger steps</td></tr>
+<tr><td><b>Enter</b> on a device</td><td>Open a terminal</td></tr>
+<tr><td><b>F1</b></td><td>This guide (when no terminal has the keyboard)</td></tr>
+</tbody>
+</table>
+</section>
+
+</div>

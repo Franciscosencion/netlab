@@ -69,9 +69,12 @@ this browser. Wheel zooms the topology, dragging empty space pans it.
 - **Download Ansible inventory** (shown while SSH access is on) gives an inventory for the lab;
   see [Configuring a lab with Ansible](#configuring-a-lab-with-ansible).
 
-## Intent guide
+## Built-in guides
 
-The Intent tab has a built-in guide: press **Intent guide** (or F1 while on the tab). It opens at the
+Every tab has a guide: press **Guide** at the top right, or F1. Each opens at the start of that
+tab's guide (Design, Configs, Lab, Topology), with a section list on the left.
+
+The Intent tab's guide also opens from **Intent guide** beside Save intent. It opens at the
 section for the kind of intent you are editing (fabric, branch or campus) and covers how design and
 intent fit together, which intent to choose, every field with its default, multihomed hosts,
 attachments, and the common errors with their fixes. Each example has a **Copy** button that sets

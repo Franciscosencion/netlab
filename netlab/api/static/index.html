@@ -25,6 +25,7 @@
   </nav>
   <div class="bar-right">
   <span id="lab-state" class="pill" hidden></span>
+  <button id="help-btn" class="ghost" title="Guide to this tab (F1)" aria-label="Guide to this tab">Guide</button>
   <label class="theme">Theme
     <select id="theme" aria-label="Theme">
       <option value="light">Light</option>
@@ -207,12 +208,12 @@
   </section>
 </main>
 
-<dialog id="intent-help" class="help" aria-labelledby="intent-help-title">
+<dialog id="help" class="help" aria-labelledby="help-title">
   <header class="help-head">
-    <h2 id="intent-help-title">Intent guide</h2>
-    <button id="intent-help-close" class="ghost" aria-label="Close the intent guide">Close</button>
+    <h2 id="help-title">Guide</h2>
+    <button id="help-close" class="ghost" aria-label="Close the guide">Close</button>
   </header>
-  <div id="intent-help-content" class="help-content"><p class="hint">Loading…</p></div>
+  <div id="help-content" class="help-content"><p class="hint">Loading…</p></div>
 </dialog>
 
 <dialog id="new-dialog">

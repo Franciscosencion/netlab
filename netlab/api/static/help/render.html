@@ -1,0 +1,51 @@
+<nav class="help-nav" aria-label="Configs guide sections">
+  <a href="#r-basics">What this tab does</a>
+  <a href="#r-checks">Errors and checks</a>
+  <a href="#r-summary">The summary table</a>
+  <a href="#r-configs">Reading a config</a>
+</nav>
+<div class="help-body">
+
+<section id="r-basics">
+<h3>What this tab does</h3>
+<p><b>Generate configs</b> runs netlab's engine on the lab's last <i>saved</i> design and intent:
+it allocates addresses and ASNs, works out every device's interfaces, sessions and VLANs, and
+writes each configuration. Nothing is deployed; the Lab tab does that, using the same configs.</p>
+<p>Save the design and the intent first: unsaved edits are not included.</p>
+</section>
+
+<section id="r-checks">
+<h3>Errors and checks</h3>
+<p>If the intent and design do not fit together, generation stops with a message naming the
+problem, such as a role with no ASN or a WAN router without its own provider. The intent guide
+(Intent tab, F1) lists the common ones with their fixes.</p>
+<p>When generation succeeds, lint checks the result: interface names, addresses used twice, BGP
+sessions that do not match on both sides, VLAN and VNI clashes. <i>All checks passed</i> means the
+configs are consistent; it does not prove the network works, which is what the lab is for.</p>
+</section>
+
+<section id="r-summary">
+<h3>The summary table</h3>
+<p>The table above the configs shows what netlab decided for each switch and router. Its columns
+follow the kind of intent:</p>
+<table class="help-table">
+<thead><tr><th>Intent</th><th>Columns</th></tr></thead>
+<tbody>
+<tr><td>Data center fabric</td><td>Role, ASN, loopback, VTEP address, Ethernet Segments of multihomed hosts</td></tr>
+<tr><td>Branch</td><td>Role, side A or B, VRRP priority, spanning tree priority, gateway addresses</td></tr>
+<tr><td>Campus</td><td>Role, loopback, BGP AS, routed links, port-channels and gateways</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="r-configs">
+<h3>Reading a config</h3>
+<p>Click a device in the list to show its configuration. A switch's config is what it boots with:
+the network part generated from the intent, then a section marked <code>! netlab lab access</code>
+with the lab's own lines (the admin user, SSH and eAPI in the management VRF, and fixes the
+container lab needs). That last section is not part of the design you are testing.</p>
+<p>A Linux host shows the commands netlab runs on it at deploy: its address, bond if multihomed, and
+routes through its gateway.</p>
+</section>
+
+</div>

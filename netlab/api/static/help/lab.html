@@ -1,0 +1,77 @@
+<nav class="help-nav" aria-label="Lab guide sections">
+  <a href="#l-deploy">Deploying</a>
+  <a href="#l-options">Runtime, configuration, image</a>
+  <a href="#l-state">Devices and the job log</a>
+  <a href="#l-destroy">Redeploying and destroying</a>
+  <a href="#l-ssh">SSH from this computer</a>
+  <a href="#l-ansible">Ansible</a>
+  <a href="#l-trouble">When a deploy fails</a>
+</nav>
+<div class="help-body">
+
+<section id="l-deploy">
+<h3>Deploying</h3>
+<p>Choose the runtime, the configuration and the image, then press <b>Deploy</b>. netlab writes
+the containerlab topology and configs from the last saved revision and starts every device. The
+job log shows progress; a lab of a dozen cEOS takes a few minutes. The line under the buttons says
+which revision is running and how it was configured.</p>
+</section>
+
+<section id="l-options">
+<h3>Runtime, configuration, image</h3>
+<table class="help-table">
+<tbody>
+<tr><td><b>Runtime</b></td><td><b>Clabernetes</b> runs the lab on your Kubernetes cluster; <b>Docker</b> runs it with plain containerlab on this machine. A simulated runtime appears when the server runs with <code>--fake-runtime</code>.</td></tr>
+<tr><td><b>Configuration</b></td><td><b>Generated from intent</b>: every device boots with netlab's config. <b>None</b>: devices get only their name, the admin user and management access, for configuring by hand or with Ansible.</td></tr>
+<tr><td><b>cEOS image</b></td><td>The image every cEOS uses unless the design sets another for a device, such as <code>kind-registry:5000/ceos:4.36.3.2M</code>.</td></tr>
+</tbody>
+</table>
+<p>The three choices are remembered in this browser.</p>
+</section>
+
+<section id="l-state">
+<h3>Devices and the job log</h3>
+<p>The devices table follows the lab live: <b>starting</b>, <b>running</b>, <b>stopped</b> or
+<b>failed</b>, with Kubernetes' own detail. <b>Copy command</b> gives you the shell command to reach
+the device from a terminal; the Topology tab opens terminals in the browser.</p>
+<p>The job log keeps the full output of the last deploy or destroy, including containerlab's
+summary table, for when something goes wrong.</p>
+</section>
+
+<section id="l-destroy">
+<h3>Redeploying and destroying</h3>
+<p>Once a lab runs, the button reads <b>Redeploy</b>: it rebuilds every device from the latest saved
+revision, so each restarts and loses anything you configured by hand. netlab asks first.</p>
+<p><b>Destroy</b> removes the lab and waits until Kubernetes has really let go of it, so the next
+deploy starts clean. Avoid pressing Deploy while a job is still running.</p>
+</section>
+
+<section id="l-ssh">
+<h3>SSH from this computer</h3>
+<p><b>Turn on SSH access</b> gives every device a port on localhost, so you can connect from Windows
+Terminal or PowerShell: <code>ssh admin@localhost -p 22101</code> (password <code>admin</code>). The
+table lists each device's port and whether an SSH server answered. Linux test hosts have no SSH
+server, so they show <i>port open, but no SSH server answered</i>; use a terminal for them.</p>
+<p><b>Download SSH config</b> gives you entries for your <code>.ssh\config</code>, after which
+<code>ssh &lt;lab&gt;-&lt;device&gt;</code> works. Ports change when you redeploy or turn SSH off and on.</p>
+</section>
+
+<section id="l-ansible">
+<h3>Ansible</h3>
+<p>With SSH on, <b>Download Ansible inventory</b> gives an inventory that reaches every device
+through its port, with the lab's credentials. Devices are grouped by role in the series' group
+names (<code>wan_router</code>, <code>access_switch</code>…) and, for standard names, by site
+(<code>site_ieork01</code>). Pass it to the series' playbooks together with their own inventory.</p>
+</section>
+
+<section id="l-trouble">
+<h3>When a deploy fails</h3>
+<ul>
+<li><b>Timed out, some devices notready:</b> on one Kubernetes node, check that pods are not stuck in
+<code>Pending</code>. Clabernetes' resource requests for cEOS may need lowering (TROUBLESHOOTING.md).</li>
+<li><b>Image pull errors:</b> check the image name against your registry.</li>
+<li><b>A device restarts:</b> look in the job log and with <code>kubectl get events</code>.</li>
+</ul>
+</section>
+
+</div>

@@ -1100,9 +1100,13 @@ $("#theme").addEventListener("change", e => {
 boot().catch(e => { const b = $("#banner"); b.hidden = false; b.textContent = `Can't reach the netlab API: ${e.message}`; });
 
 
-// ---------------------------------------------------------------- intent guide
-// Content lives in help/intent.html; examples get a Copy button that fills in this lab's name.
-let helpLoaded = false;
+// ---------------------------------------------------------------- guides
+// One dialog; each tab's guide lives in help/<tab>.html. Examples get a Copy button that fills
+// in this lab's name. F1 or the Guide button opens the guide for the tab in view.
+const GUIDES = { design: "Design guide", intent: "Intent guide", render: "Configs guide",
+                 lab: "Lab guide", topology: "Topology guide" };
+const guideCache = {};
+let guideShown = null;
 
 function intentKind() {
   const t = $("#intent-text").value;
@@ -1112,22 +1116,26 @@ function intentKind() {
   return "h-basics";
 }
 
-async function openIntentHelp(section) {
-  const dlg = $("#intent-help"), box = $("#intent-help-content");
+async function openHelp(tab = S.view, section) {
+  if (!GUIDES[tab]) tab = "design";
+  const dlg = $("#help"), box = $("#help-content");
+  $("#help-title").textContent = GUIDES[tab];
   if (!dlg.open) dlg.showModal();
-  if (!helpLoaded) {
+  if (guideShown !== tab) {
     try {
-      const r = await fetch("help/intent.html", { cache: "no-cache" });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      box.innerHTML = await r.text();
-      helpLoaded = true;
+      if (!guideCache[tab]) {
+        const r = await fetch(`help/${tab}.html`, { cache: "no-cache" });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        guideCache[tab] = await r.text();
+      }
+      box.innerHTML = guideCache[tab];
+      guideShown = tab;
       box.querySelectorAll("pre[data-example]").forEach(pre => {
         const b = document.createElement("button");
         b.className = "copy ghost"; b.textContent = "Copy";
         b.title = "Copy this example, with design set to this lab";
         b.addEventListener("click", async () => {
-          const lab = S.lab || "mylab";
-          const text = pre.firstChild.textContent.replace(/\bmylab\b/g, lab);
+          const text = pre.firstChild.textContent.replace(/\bmylab\b/g, S.lab || "mylab");
           try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; }
           catch { b.textContent = "Select and copy"; }
           setTimeout(() => { b.textContent = "Copy"; }, 1600);
@@ -1138,23 +1146,26 @@ async function openIntentHelp(section) {
         e.preventDefault(); showHelpSection(a.getAttribute("href").slice(1));
       }));
     } catch (err) {
-      box.innerHTML = `<p class="hint">The guide could not be loaded (${err.message}). It is also in docs/USER-GUIDE.md.</p>`;
+      guideShown = null;
+      box.innerHTML = `<p class="hint">The guide could not be loaded (${err.message}). docs/USER-GUIDE.md covers the same ground.</p>`;
       return;
     }
   }
-  showHelpSection(section || intentKind());
+  const first = box.querySelector(".help-nav a");
+  showHelpSection(section || (tab === "intent" ? intentKind() : first && first.getAttribute("href").slice(1)));
 }
 
 function showHelpSection(id) {
-  const box = $("#intent-help-content"), el = box.querySelector(`#${id}`);
+  const box = $("#help-content"), el = id && box.querySelector(`#${id}`);
   if (el) el.scrollIntoView({ block: "start" });
   box.querySelectorAll(".help-nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === `#${id}`));
 }
 
-$("#intent-help-btn").addEventListener("click", () => openIntentHelp());
-$("#intent-help-side").addEventListener("click", () => openIntentHelp());
-$("#intent-help-close").addEventListener("click", () => $("#intent-help").close());
-$("#intent-help").addEventListener("click", e => { if (e.target.id === "intent-help") e.target.close(); });
+$("#help-btn").addEventListener("click", () => openHelp());
+$("#intent-help-btn").addEventListener("click", () => openHelp("intent"));
+$("#intent-help-side").addEventListener("click", () => openHelp("intent"));
+$("#help-close").addEventListener("click", () => $("#help").close());
+$("#help").addEventListener("click", e => { if (e.target.id === "help") e.target.close(); });
 document.addEventListener("keydown", e => {
-  if (e.key === "F1" && !$("#view-intent").hidden) { e.preventDefault(); openIntentHelp(); }
+  if (e.key === "F1") { e.preventDefault(); openHelp(); }
 });

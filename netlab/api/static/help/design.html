@@ -1,0 +1,127 @@
+<nav class="help-nav" aria-label="Design guide sections">
+  <a href="#d-basics">What the design is</a>
+  <a href="#d-devices">Adding devices</a>
+  <a href="#d-cables">Cabling</a>
+  <a href="#d-select">Selecting and moving</a>
+  <a href="#d-panel">The side panel</a>
+  <a href="#d-roles">Roles</a>
+  <a href="#d-naming">Naming standard</a>
+  <a href="#d-save">Saving</a>
+  <a href="#d-keys">Keys</a>
+</nav>
+<div class="help-body">
+
+<section id="d-basics">
+<h3>What the design is</h3>
+<p>The design says which devices exist, what role each plays, and how they are cabled. It says
+nothing about addresses or routing: that is the intent. A design on its own can still be deployed
+with <b>Configuration: None</b> on the Lab tab, to configure by hand or with Ansible.</p>
+<p>Each lab keeps one design. Every save is a new revision.</p>
+</section>
+
+<section id="d-devices">
+<h3>Adding devices</h3>
+<p>Use <b>Add device</b> on the left:</p>
+<table class="help-table">
+<tbody>
+<tr><td><b>Arista cEOS</b></td><td>Switches and routers. netlab generates their configs from the intent.</td></tr>
+<tr><td><b>Cisco XRd</b></td><td>Can be drawn and deployed; configs from intent come later.</td></tr>
+<tr><td><b>Linux host</b></td><td>An endpoint for testing: ping, traceroute, iperf.</td></tr>
+</tbody>
+</table>
+<p>A new device lands in a free spot near the middle of the view. Rename it straight away in the
+side panel; a name in the series' standard, such as <code>ieork01-as01</code>, also sets its role.</p>
+</section>
+
+<section id="d-cables">
+<h3>Cabling</h3>
+<ol>
+<li>Press <b>Connect</b>.</li>
+<li>Click the first device, then the second. netlab cables them on each device's next free port
+(<code>eth1</code>, <code>eth2</code>…).</li>
+<li>Keep clicking pairs. Press <b>Connect</b> again to stop.</li>
+</ol>
+<p>To use particular ports, click the cable and change the port on each end in the side panel
+(<code>eth49</code>, say). Ports map to the device's own names: <code>eth3</code> on cEOS is
+<code>Ethernet3</code>. Blue cables join two switches or routers; amber cables go to a host.</p>
+</section>
+
+<section id="d-select">
+<h3>Selecting and moving</h3>
+<ul>
+<li><b>Click</b> a device or cable to select it; <b>Shift-click</b> or <b>Ctrl-click</b> adds to the selection.</li>
+<li><b>Drag on empty canvas</b> to draw a box around several devices.</li>
+<li><b>Drag a device</b> to move it; with several selected, they move together.</li>
+<li><b>Arrange</b> stacks the devices in tiers by role, top to bottom: providers and ISPs,
+external routers, external switches, external firewalls, WAN routers, internal firewalls, core
+and spines, distribution, access and leaves, then hosts. Custom roles follow their order in the
+intent.</li>
+<li><b>Scroll</b> to zoom, <b>hold Space and drag</b> to pan, <b>Fit</b> to see everything.</li>
+</ul>
+</section>
+
+<section id="d-panel">
+<h3>The side panel</h3>
+<p>It shows whatever is selected. Changes apply as you make them, and are kept when you click
+elsewhere; nothing is stored until you save.</p>
+<table class="help-table">
+<thead><tr><th>Field</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><b>Name</b></td><td>Applies when you leave the field or press Enter. Cables follow the rename.</td></tr>
+<tr><td><b>Role</b></td><td>Pick from the dropdown, or <b>Custom…</b> to type your own. Decides what the intent does with the device, its Ansible group and its tier.</td></tr>
+<tr><td><b>Image</b></td><td>Leave empty to use the lab's image (Lab tab); set it to run this device on another.</td></tr>
+<tr><td><b>Internet access</b></td><td>Gives the device a default route out through the management network, for package installs or tests.</td></tr>
+<tr><td><b>Ports</b> (a cable)</td><td>The port at each end.</td></tr>
+</tbody>
+</table>
+<p>With several devices selected, the panel sets role and internet access for all of them at once,
+or removes them.</p>
+</section>
+
+<section id="d-roles">
+<h3>Roles</h3>
+<p>The dropdown lists the roles of the Network Infrastructure Design series, plus any role your
+intent uses:</p>
+<table class="help-table">
+<thead><tr><th>Role</th><th>Code in names</th></tr></thead>
+<tbody>
+<tr><td>external-router, external-switch, external-firewall</td><td>er, es, ef</td></tr>
+<tr><td>wan-router, internal-firewall</td><td>wr, if</td></tr>
+<tr><td>core, distribution, access</td><td>cs, ds, as</td></tr>
+<tr><td>spine, leaf, border-leaf, service-leaf</td><td>sp, lf, bl, sl</td></tr>
+<tr><td>provider, isp (lab stand-ins), host</td><td></td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="d-naming">
+<h3>Naming standard</h3>
+<p>Tick <b>Series naming standard</b> to hold the lab to the series' compact names,
+<code>&lt;site&gt;-&lt;code&gt;&lt;nn&gt;</code> such as <code>ieork01-wr01</code>. Saving then checks
+every switch and router: the name's shape, a known code, and a role that matches the code. Each
+problem is listed. Linux hosts and the provider and ISP stand-ins keep any name.</p>
+</section>
+
+<section id="d-save">
+<h3>Saving</h3>
+<p><b>Save design</b> (or Ctrl+S) stores a new revision. The message beside the button says
+<i>Unsaved changes</i> until you do, and switching labs asks before discarding them. A deployed lab
+keeps running the revision it was deployed with until you redeploy.</p>
+</section>
+
+<section id="d-keys">
+<h3>Keys</h3>
+<table class="help-table">
+<tbody>
+<tr><td><b>Ctrl+S</b></td><td>Save the design</td></tr>
+<tr><td><b>Ctrl+A</b></td><td>Select every device</td></tr>
+<tr><td><b>Delete</b> / <b>Backspace</b></td><td>Remove the selection</td></tr>
+<tr><td><b>Escape</b></td><td>Clear the selection</td></tr>
+<tr><td><b>+</b> / <b>−</b></td><td>Zoom in and out</td></tr>
+<tr><td><b>Space</b> + drag</td><td>Pan</td></tr>
+<tr><td><b>F1</b></td><td>This guide</td></tr>
+</tbody>
+</table>
+</section>
+
+</div>

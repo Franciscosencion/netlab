@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.0
+- Guides for every tab: Design (devices, cabling, selection, side panel, roles, naming standard,
+  saving, keys), Configs (generation, checks, summary table, reading a config), Lab (deploying,
+  runtime and configuration, device states, redeploy and destroy, SSH, Ansible, failed deploys)
+  and Topology (live map, terminals, docking, keys). A Guide button in the header and F1 open the
+  guide for the tab in view; one dialog serves them all.
+- A test checks that every guide's section list leads to a section and covers them all.
+
 ## 0.17.0
 - Intent guide: a help dialog on the Intent tab (button or F1), opening at the section for the
   intent being edited. It explains how design and intent fit together, which intent to choose,

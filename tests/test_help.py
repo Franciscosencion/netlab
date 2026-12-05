@@ -28,7 +28,14 @@ def test_examples_are_valid_intents(example):
     FabricIntent.model_validate(doc)
 
 
-def test_sections_linked_from_the_nav_exist():
-    text = GUIDE.read_text()
-    for target in re.findall(r'href="#(h-[a-z]+)"', text):
-        assert f'id="{target}"' in text, target
+HELP = GUIDE.parent
+
+
+@pytest.mark.parametrize("tab", ["design", "intent", "render", "lab", "topology"])
+def test_every_tab_has_a_guide_whose_links_lead_somewhere(tab):
+    text = (HELP / f"{tab}.html").read_text()
+    targets = re.findall(r'href="#([a-z]-[a-z]+)"', text)
+    assert targets, tab
+    for target in targets:
+        assert f'id="{target}"' in text, (tab, target)
+    assert len(re.findall(r"<section id=", text)) == len(targets)  # every section is in the nav
