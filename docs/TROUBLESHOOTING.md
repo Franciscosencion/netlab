@@ -85,7 +85,7 @@ The peer-link is up and the peers ping each other, but `show mlag` never goes Ac
 Vlan4094 (`bash sudo tcpdump -ni vlan4094 port 4432`) shows SYNs answered by SYN-ACKs that are
 never acknowledged. Inside the Clabernetes pod, the container's firewall (INPUT policy DROP) drops
 MLAG's TCP replies: EOS lets in MLAG traffic to port 4432 and established connections, but these
-replies come from 4432 and conntrack does not mark them as established. netlab's campus configs
+replies come from 4432 and conntrack does not mark them as established. netlab's campus core and MLAG leaf configs
 (0.15.2 and later) add an on-boot event handler that lets them in. By hand, on both peers:
 
 ```

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0
+- EVPN-VXLAN with MLAG: `overlay.dual_homing: mlag`. Leaves cabled to each other form a pair:
+  peer-link Port-Channel1000, MLAG on VLAN 4094, iBGP underlay on VLAN 4093 (both /31s from
+  `pools.p2p`), one ASN and one shared VTEP address per pair, and `mlag N` port-channels for
+  dual-homed hosts. The default stays EVPN all-active multihoming.
+- New example `evpnmlag` (2 spines, two leaf pairs, two dual-homed hosts and one single-homed).
+- Lint accepts the shared VTEP address of a pair; the Intent guide and user guide cover MLAG.
+
 ## 0.19.0
 - Delete lab: a button beside New lab removes the lab in view (design, intent, revisions) after a
   confirmation, then opens the next lab, or New lab when none is left.

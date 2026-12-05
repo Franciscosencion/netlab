@@ -258,6 +258,7 @@ spec:
     vtep_roles: [leaf]              # default: last role in pools.asn
     route_server_roles: [spine]     # default: first role in pools.asn
     anycast_mac: "00:1c:73:00:00:99"
+    dual_homing: evpn-multihoming   # or: mlag (leaf pairs)
   tenants:
     - name: blue
       l3vni: 50001
@@ -310,6 +311,24 @@ Segment. Nothing extra goes in the intent.
 
 Rejected: multihoming without `evpn-vxlan`, two links from one host to the same leaf, a
 multihomed host cabled to a non-VTEP, two hosts with the same `lag_id`.
+
+### MLAG leaf pairs
+
+With `overlay.dual_homing: mlag`, two leaves (VTEPs) cabled to each other form an MLAG pair and
+their links become the peer-link. Example: `examples/evpnmlag` (two pairs, two spines).
+
+| Per pair | Value |
+| --- | --- |
+| Peer-link | Port-Channel1000 over the leaf-to-leaf links, trunk group `mlagpeer` |
+| MLAG session | VLAN 4094, a /31 from `pools.p2p` after the fabric links; domain `<leafA>-<leafB>` |
+| Underlay | VLAN 4093, the next /31, iBGP between the two leaves (next-hop-self) |
+| ASN | one per pair from the leaf range |
+| VTEP | one shared Loopback1 address (the first leaf's offset); `vxlan virtual-router encapsulation mac-address mlag-system-id` |
+| Dual-homed host | Port-Channel N with `mlag N` on both leaves (N as above), `bond0` on the host |
+
+Rejected: `mlag` without `evpn-vxlan`, a leaf cabled to two other leaves, a host dual-homed to
+leaves of different pairs, a `p2p` pool with no room for the peerings. In the lab, MLAG leaves get
+the `netlab-mlag-replies` event handler (TROUBLESHOOTING.md).
 
 ## Allocation rules
 

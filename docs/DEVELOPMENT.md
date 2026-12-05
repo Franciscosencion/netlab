@@ -6,7 +6,7 @@
 netlab/                 Python package (engine, API, UI, CLI)
   templates/ceos/       Jinja2 templates for Arista cEOS
   api/static/           web UI: index.html, app.js, app.css, term.js, term.html
-examples/               design.yaml + intent.yaml pairs: phase0, evpn1, evpnmh
+examples/               design.yaml + intent.yaml pairs: phase0, evpn1, evpnmh, evpnmlag
 labs/reference/         hand-written labs and their check scripts (the source of golden configs)
 scripts/                install-tools.sh, c9s-cluster.sh, lab-check.sh
 tests/                  pytest suite (no cluster needed)
@@ -54,6 +54,7 @@ Every protocol feature followed the same path, and new ones should too:
 | `phase0` | eBGP underlay, routed host ports, ECMP | `tests/test_engine.py` |
 | `evpn1` | EVPN-VXLAN, tenant VRF, anycast gateway, symmetric IRB | `tests/test_evpn.py` |
 | `evpnmh` | EVPN all-active multihoming, LACP, failover | `tests/test_multihoming.py` |
+| `evpnmlag` | EVPN-VXLAN with MLAG leaf pairs (golden, not yet proven on a cluster) | `tests/test_mlag.py` |
 
 ## Adding a platform
 

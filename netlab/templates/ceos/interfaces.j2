@@ -22,13 +22,33 @@ interface {{ i.name }}
 interface Port-Channel{{ pc.id }}
    description {{ pc.description }}
    switchport access vlan {{ pc.vlan }}
+{% if pc.mlag %}
+   mlag {{ pc.mlag }}
+{% else %}
    !
    evpn ethernet-segment
       identifier {{ pc.esi }}
       route-target import {{ pc.es_import_rt }}
    lacp system-id {{ pc.lacp_system_id }}
+{% endif %}
 !
 {% endfor %}
+{% if dev.mlag %}
+interface Port-Channel1000
+   description MLAG peer-link to {{ dev.mlag.peer }}
+   switchport mode trunk
+   switchport trunk group mlagpeer
+!
+interface Vlan4094
+   description MLAG peering with {{ dev.mlag.peer }}
+   no autostate
+   ip address {{ dev.mlag.ip }}
+!
+interface Vlan4093
+   description iBGP underlay peering with {{ dev.mlag.peer }}
+   ip address {{ dev.mlag.l3_ip }}
+!
+{% endif %}
 {% for v in dev.vlans %}
 interface Vlan{{ v.vlan }}
    vrf {{ v.vrf }}
@@ -39,11 +59,22 @@ interface Vlan{{ v.vlan }}
 interface Vxlan1
    vxlan source-interface Loopback1
    vxlan udp-port 4789
+{% if dev.mlag %}
+   vxlan virtual-router encapsulation mac-address mlag-system-id
+{% endif %}
 {% for v in dev.vlans %}
    vxlan vlan {{ v.vlan }} vni {{ v.l2vni }}
 {% endfor %}
 {% for t in dev.vrfs %}
    vxlan vrf {{ t.name }} vni {{ t.l3vni }}
 {% endfor %}
+!
+{% endif %}
+{% if dev.mlag %}
+mlag configuration
+   domain-id {{ dev.mlag.domain }}
+   local-interface Vlan4094
+   peer-address {{ dev.mlag.peer_ip }}
+   peer-link Port-Channel1000
 !
 {% endif %}

@@ -21,6 +21,14 @@ router bgp {{ dev.asn }}
 {% if dev.route_server %}
    neighbor EVPN next-hop-unchanged
 {% endif %}
+{% if dev.mlag %}
+   neighbor MLAG-PEER peer group
+   neighbor MLAG-PEER remote-as {{ dev.asn }}
+   neighbor MLAG-PEER next-hop-self
+   neighbor MLAG-PEER send-community
+   neighbor {{ dev.mlag.l3_peer_ip }} peer group MLAG-PEER
+   neighbor {{ dev.mlag.l3_peer_ip }} description {{ dev.mlag.peer }}
+{% endif %}
 {% for n in dev.evpn_neighbors %}
    neighbor {{ n.ip }} peer group EVPN
 {% if e_asns | length != 1 %}
@@ -46,6 +54,9 @@ router bgp {{ dev.asn }}
    !
    address-family ipv4
       neighbor UNDERLAY activate
+{% if dev.mlag %}
+      neighbor MLAG-PEER activate
+{% endif %}
 {% for p in dev.advertise %}
       network {{ p }}
 {% endfor %}

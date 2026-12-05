@@ -35,14 +35,27 @@ class Interface(BaseModel):
 
 
 class PortChannel(BaseModel):
-    """All-active EVPN Ethernet Segment towards one multihomed host."""
+    """Towards one dual-homed host: an all-active EVPN Ethernet Segment, or an MLAG."""
     id: int
     vlan: int
     description: str
-    esi: str  # 0000:0000:0000:0000:0010
-    es_import_rt: str  # 00:00:00:00:00:10
-    lacp_system_id: str  # 0000.0000.0010
+    esi: str | None = None  # 0000:0000:0000:0000:0010 (EVPN multihoming)
+    es_import_rt: str | None = None  # 00:00:00:00:00:10
+    lacp_system_id: str | None = None  # 0000.0000.0010
+    mlag: int | None = None  # MLAG id (MLAG leaf pairs)
     members: list[str]  # native member interface names on this switch
+
+
+class MlagPeering(BaseModel):
+    """One leaf of an MLAG pair: peer-link, the MLAG session (VLAN 4094) and an iBGP underlay
+    session to the peer (VLAN 4093)."""
+    domain: str
+    peer: str  # the other leaf
+    peer_link: list[str]  # native member names, Port-Channel1000
+    ip: IPv4Interface  # Vlan4094
+    peer_ip: str
+    l3_ip: IPv4Interface  # Vlan4093
+    l3_peer_ip: str
 
 
 class Vlan(BaseModel):
@@ -83,6 +96,7 @@ class SwitchModel(BaseModel):
     vrfs: list[Vrf] = []
     anycast_mac: str | None = None
     port_channels: list[PortChannel] = []
+    mlag: MlagPeering | None = None
     internet: bool = False
     mgmt_gateway: str = "172.20.20.1"
 
@@ -112,6 +126,7 @@ class Allocations:
     vteps: dict[str, IPv4Interface] = field(default_factory=dict)
     asns: dict[str, int] = field(default_factory=dict)
     p2p: dict[str, dict[str, IPv4Interface]] = field(default_factory=dict)  # link id -> node -> ip
+    mlag: dict[str, dict[str, IPv4Interface]] = field(default_factory=dict)  # pair -> {node: 4094, node+"/l3": 4093}
 
     def as_dict(self) -> dict:
         return {
@@ -119,6 +134,7 @@ class Allocations:
             **({"vteps": {k: str(v) for k, v in self.vteps.items()}} if self.vteps else {}),
             "asns": dict(self.asns),
             "p2p": {k: {n: str(ip) for n, ip in v.items()} for k, v in self.p2p.items()},
+            **({"mlag": {k: {n: str(ip) for n, ip in v.items()} for k, v in self.mlag.items()}} if self.mlag else {}),
         }
 
 
@@ -167,6 +183,35 @@ class _Ctx:
     def is_switch(self, node: str) -> bool:
         return PLATFORMS[self.design.nodes[node].platform].is_switch
 
+    @property
+    def mlag(self) -> bool:
+        return self.evpn and self.intent.spec.overlay.dual_homing == "mlag"
+
+    def peer_link(self, link: Link) -> bool:
+        """With MLAG, a link between two VTEPs is a peer-link, not a fabric link."""
+        return self.mlag and self.is_vtep(link.a.node) and self.is_vtep(link.b.node)
+
+    def mlag_pairs(self) -> list[tuple[str, str]]:
+        """Leaf pairs: VTEPs cabled to each other, in natural order. Each leaf has one peer."""
+        if not self.mlag:
+            return []
+        peers: dict[str, set[str]] = {}
+        for link in self.design.links:
+            if self.peer_link(link):
+                peers.setdefault(link.a.node, set()).add(link.b.node)
+                peers.setdefault(link.b.node, set()).add(link.a.node)
+        for n, ps in peers.items():
+            if len(ps) > 1:
+                raise EngineError(f"{n} is cabled to {', '.join(sorted(ps, key=natural))}: an MLAG leaf has one peer")
+        return sorted({tuple(sorted((n, next(iter(ps))), key=natural)) for n, ps in peers.items()},
+                      key=lambda p: natural(p[0]))
+
+    def peer_of(self, node: str) -> str | None:
+        for a, b in self.mlag_pairs():
+            if node in (a, b):
+                return b if node == a else a
+        return None
+
     def tier(self, node: str) -> int:
         return self.role_order.index(self.design.nodes[node].role)
 
@@ -181,6 +226,8 @@ class _Ctx:
         out = []
         for link in self.design.links:
             if not (self.is_switch(link.a.node) and self.is_switch(link.b.node)):
+                continue
+            if self.peer_link(link):
                 continue
             a, b = link.a, link.b
             if (self.tier(b.node), natural(b.node), natural(b.iface)) < (
@@ -239,7 +286,11 @@ def allocate(design: Design, intent: FabricIntent) -> Allocations:
             if i >= len(vt_hosts):
                 raise EngineError(f"vtep pool {pools.vtep} too small")
             alloc.vteps[node] = IPv4Interface(f"{vt_hosts[i]}/32")
+    pairs = ctx.mlag_pairs()
+    for a, b in pairs:  # an MLAG pair is one VTEP to the fabric: the first leaf's address
+        alloc.vteps[b] = alloc.vteps[a]
 
+    second = {b for _, b in pairs}
     for role, spec in pools.asn.items():
         members = sorted((n for n in switches if design.nodes[n].role == role), key=natural)
         if isinstance(spec, int):
@@ -247,10 +298,14 @@ def allocate(design: Design, intent: FabricIntent) -> Allocations:
                 alloc.asns[n] = spec
         else:
             lo, hi = map(int, spec.split("-"))
-            if len(members) > hi - lo + 1:
-                raise EngineError(f"ASN range {spec} too small for {len(members)} {role} nodes")
-            for i, n in enumerate(members):
+            units = [n for n in members if n not in second]  # a pair takes one ASN
+            if len(units) > hi - lo + 1:
+                raise EngineError(f"ASN range {spec} too small for {len(units)} {role} nodes or pairs")
+            for i, n in enumerate(units):
                 alloc.asns[n] = lo + i
+            for a, b in pairs:
+                if b in members:
+                    alloc.asns[b] = alloc.asns[a]
 
     links = ctx.fabric_links()
     subnets = pools.p2p.subnets(new_prefix=31)
@@ -263,6 +318,17 @@ def allocate(design: Design, intent: FabricIntent) -> Allocations:
         alloc.p2p[_link_id(link)] = {
             str(upper): IPv4Interface(f"{a_ip}/31"),
             str(lower): IPv4Interface(f"{b_ip}/31"),
+        }
+    for a, b in pairs:  # two /31 per pair, after the fabric links: VLAN 4094, then VLAN 4093
+        nets = []
+        for _ in range(2):
+            try:
+                nets.append(next(subnets))
+            except StopIteration:
+                raise EngineError(f"p2p pool {pools.p2p} too small for the fabric links and MLAG peerings") from None
+        alloc.mlag[f"{a}--{b}"] = {
+            a: IPv4Interface(f"{nets[0].network_address}/31"), b: IPv4Interface(f"{nets[0].network_address + 1}/31"),
+            f"{a}/l3": IPv4Interface(f"{nets[1].network_address}/31"), f"{b}/l3": IPv4Interface(f"{nets[1].network_address + 1}/31"),
         }
     return alloc
 
@@ -338,6 +404,26 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
                     BgpNeighbor(ip=str(alloc.loopbacks[v].ip), asn=alloc.asns[v], peer_node=v)
                 )
 
+    # MLAG leaf pairs: peer-link members, the MLAG session and the iBGP underlay session
+    mlag: dict[str, MlagPeering] = {}
+    for a, b in ctx.mlag_pairs():
+        ips = alloc.mlag[f"{a}--{b}"]
+        for me, peer in ((a, b), (b, a)):
+            plat = PLATFORMS[design.nodes[me].platform]
+            members = []
+            for link in design.links:
+                if ctx.peer_link(link) and {link.a.node, link.b.node} == {me, peer}:
+                    mine, theirs = (link.a, link.b) if link.a.node == me else (link.b, link.a)
+                    members.append((mine, theirs))
+            members.sort(key=lambda t: plat.iface_sort_key(t[0].iface))
+            for mine, theirs in members:
+                ifaces[me].append(Interface(
+                    name=plat.native_iface(mine.iface), clab_name=mine.iface, kind="lag-member",
+                    description="MLAG peer-link", channel_group=1000, peer=str(theirs)))
+            mlag[me] = MlagPeering(
+                domain=f"{a}-{b}", peer=peer, peer_link=[plat.native_iface(m.iface) for m, _ in members],
+                ip=ips[me], peer_ip=str(ips[peer].ip), l3_ip=ips[f"{me}/l3"], l3_peer_ip=str(ips[f"{peer}/l3"].ip))
+
     # host attachments
     hosts: dict[str, HostModel] = {}
     port_channels: dict[str, list[PortChannel]] = {n: [] for n in ctx.switches()}
@@ -397,7 +483,23 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
                         f"host {att.host}: {sw_ep.node} is not a VTEP "
                         f"(VTEP roles: {', '.join(ctx.vtep_roles)})"
                     )
-            if multi:
+            if multi and ctx.mlag:
+                leaves = [sw.node for sw, _ in uplinks]
+                if len(leaves) != 2 or ctx.peer_of(leaves[0]) != leaves[1]:
+                    raise EngineError(
+                        f"host {att.host}: with dual_homing mlag, cable it to the two leaves of one "
+                        f"MLAG pair (found {', '.join(leaves)})"
+                    )
+                lag = lag_ids[att.host]
+                for sw_ep, host_ep in uplinks:
+                    plat = PLATFORMS[design.nodes[sw_ep.node].platform]
+                    member = plat.native_iface(sw_ep.iface)
+                    ifaces[sw_ep.node].append(Interface(
+                        name=member, clab_name=sw_ep.iface, kind="lag-member",
+                        description=att.host, channel_group=lag, peer=str(host_ep)))
+                    port_channels[sw_ep.node].append(
+                        PortChannel(id=lag, vlan=net.vlan, description=att.host, mlag=lag, members=[member]))
+            elif multi:
                 lag = lag_ids[att.host]
                 ident = es_identity(lag)
                 for sw_ep, host_ep in uplinks:
@@ -502,6 +604,7 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
             vrfs=vrfs if is_vtep else [],
             anycast_mac=spec.overlay.anycast_mac if is_vtep else None,
             port_channels=sorted(port_channels[node], key=lambda p: p.id),
+            mlag=mlag.get(node),
             internet=design.nodes[node].internet,
             mgmt_gateway=str(design.mgmt_gateway),
         )

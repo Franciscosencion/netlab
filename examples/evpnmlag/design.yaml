@@ -1,0 +1,35 @@
+apiVersion: netlab.io/v1
+kind: Design
+metadata:
+  name: evpnmlag
+naming: series   # switches and routers follow the series naming standard
+defaults:
+  ceos: {image: "ceos:4.36.3.2M"}
+nodes:
+  iedub02-sp01: {platform: ceos, role: spine}
+  iedub02-sp02: {platform: ceos, role: spine}
+  iedub02-lf01: {platform: ceos, role: leaf}
+  iedub02-lf02: {platform: ceos, role: leaf}
+  iedub02-lf03: {platform: ceos, role: leaf}
+  iedub02-lf04: {platform: ceos, role: leaf}
+  h1: {platform: linux, role: host}
+  h2: {platform: linux, role: host}
+  h3: {platform: linux, role: host}
+links:
+  - [iedub02-sp01:eth1, iedub02-lf01:eth1]
+  - [iedub02-sp01:eth2, iedub02-lf02:eth1]
+  - [iedub02-sp01:eth3, iedub02-lf03:eth1]
+  - [iedub02-sp01:eth4, iedub02-lf04:eth1]
+  - [iedub02-sp02:eth1, iedub02-lf01:eth2]
+  - [iedub02-sp02:eth2, iedub02-lf02:eth2]
+  - [iedub02-sp02:eth3, iedub02-lf03:eth2]
+  - [iedub02-sp02:eth4, iedub02-lf04:eth2]
+  - [iedub02-lf01:eth7, iedub02-lf02:eth7]   # leaves cabled to each other = MLAG pair, peer-link
+  - [iedub02-lf01:eth8, iedub02-lf02:eth8]
+  - [iedub02-lf03:eth7, iedub02-lf04:eth7]
+  - [iedub02-lf03:eth8, iedub02-lf04:eth8]
+  - [iedub02-lf01:eth10, h1:eth1]            # h1 dual-homed to pair lf01/lf02: MLAG port-channel
+  - [iedub02-lf02:eth10, h1:eth2]
+  - [iedub02-lf03:eth10, h2:eth1]            # h2 dual-homed to pair lf03/lf04, same subnet as h1
+  - [iedub02-lf04:eth10, h2:eth2]
+  - [iedub02-lf03:eth11, h3:eth1]            # h3 single-homed, other subnet: routed via the L3 VNI

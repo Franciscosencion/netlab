@@ -3,6 +3,7 @@
   <a href="#h-which">Which intent do I need?</a>
   <a href="#h-fabric">Data center fabric</a>
   <a href="#h-multihoming">Multihomed hosts</a>
+  <a href="#h-mlag">MLAG leaf pairs</a>
   <a href="#h-branch">Branch site</a>
   <a href="#h-campus">Campus</a>
   <a href="#h-hosts">Hosts and attachments</a>
@@ -41,7 +42,7 @@ for each kind, which you then change.</p>
 <table class="help-table">
 <thead><tr><th>You are building</th><th>Section</th><th>Starting point</th></tr></thead>
 <tbody>
-<tr><td>Spine and leaf fabric, routed or EVPN-VXLAN, with single or multihomed hosts</td><td><code>pools</code> (+ <code>overlay</code>, <code>tenants</code>)</td><td>phase0, evpn1, evpnmh</td></tr>
+<tr><td>Spine and leaf fabric, routed or EVPN-VXLAN, with single or multihomed hosts</td><td><code>pools</code> (+ <code>overlay</code>, <code>tenants</code>)</td><td>phase0, evpn1, evpnmh, evpnmlag</td></tr>
 <tr><td>Medium branch: two WAN routers as gateways, access switches, VLANs in VRFs</td><td><code>branch</code></td><td>branch-ieork01</td></tr>
 <tr><td>Single-building campus: collapsed core, MPLS WAN, local or backhauled internet</td><td><code>campus</code></td><td>campus-iedub01</td></tr>
 <tr><td>Just the devices, configured by hand or with Ansible</td><td>No intent needed: deploy with <b>Configuration: None</b> on the Lab tab</td><td>any</td></tr>
@@ -89,6 +90,7 @@ leaf to spine. Hosts cable to leaves. <b>Every switch role must appear in
 <tr><td><code>overlay.vtep_roles</code></td><td>last role in <code>asn</code></td><td>Roles that act as VTEPs</td></tr>
 <tr><td><code>overlay.route_server_roles</code></td><td>first role in <code>asn</code></td><td>Roles that act as EVPN route servers (next hop unchanged)</td></tr>
 <tr><td><code>overlay.anycast_mac</code></td><td>00:1c:73:00:00:99</td><td>Virtual router MAC of the anycast gateways</td></tr>
+<tr><td><code>overlay.dual_homing</code></td><td>evpn-multihoming</td><td>How a host cabled to two leaves is attached: <code>evpn-multihoming</code> (Ethernet Segment) or <code>mlag</code> (leaf pairs)</td></tr>
 <tr><td><code>networks[]</code></td><td></td><td>overlay none: <code>name</code>, <code>prefix</code>, <code>gateway</code></td></tr>
 <tr><td><code>tenants[]</code></td><td></td><td>A VRF: <code>name</code>, <code>l3vni</code>, and <code>networks</code> with <code>name</code>, <code>vlan</code>, <code>l2vni</code>, <code>prefix</code>, <code>gateway</code></td></tr>
 </tbody>
@@ -110,6 +112,31 @@ usual. netlab makes it an EVPN Ethernet Segment:</p>
 <pre class="help-code">attachments:
   - {host: h1, network: blue/web, ip: 192.168.10.11/24}              # cabled to lf01 and lf02
   - {host: db1, network: blue/app, ip: 192.168.20.5/24, lag_id: 40}  # pick the number yourself</pre>
+</section>
+
+<section id="h-mlag">
+<h3>MLAG leaf pairs</h3>
+<p>Set <code>overlay.dual_homing: mlag</code> and <b>cable the two leaves of each pair to each
+other</b> in the design. Those links become the peer-link instead of fabric links. For every pair
+netlab generates:</p>
+<ul>
+<li>Port-Channel1000 as the peer-link, VLAN 4094 for the MLAG session and VLAN 4093 for an iBGP
+underlay session between the two leaves, each a /31 from <code>pools.p2p</code> after the fabric
+links;</li>
+<li>one ASN for the pair (the leaf range is used per pair) and one shared VTEP address on Loopback1,
+with <code>vxlan virtual-router encapsulation mac-address mlag-system-id</code>; Loopback0 stays
+unique per leaf;</li>
+<li>for a host cabled to both leaves, a Port-Channel with <code>mlag N</code> (numbered as above)
+and <code>bond0</code> on the host. Single-homed hosts on a pair leaf work too.</li>
+</ul>
+<p>A leaf may have one peer, and a dual-homed host must land on the two leaves of one pair. In the
+lab, MLAG leaves also get the <code>netlab-mlag-replies</code> event handler (see Troubleshooting).
+Example: <b>evpnmlag</b>.</p>
+<pre class="help-code">overlay:
+  type: evpn-vxlan
+  vtep_roles: [leaf]
+  route_server_roles: [spine]
+  dual_homing: mlag</pre>
 </section>
 
 <section id="h-branch">
@@ -252,7 +279,7 @@ duplicate addresses, BGP sessions that do not match on both sides.</li>
 
 <section id="h-later">
 <h3>Coming later</h3>
-<p>Planned intents, not yet supported: EVPN-VXLAN with MLAG, Layer 2 EVPN multicast, Layer 3 EVPN
+<p>Planned intents, not yet supported: Layer 2 EVPN multicast, Layer 3 EVPN
 multicast (OISM), PEG to an external PIM domain, MPLS L3VPN on Cisco XRd with IS-IS or OSPF, and
 multi data center with EVPN gateways.</p>
 </section>

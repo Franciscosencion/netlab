@@ -13,6 +13,8 @@ def lint(result: Result) -> list[str]:
             if i.ip is None:
                 continue
             ip = str(i.ip.ip)
+            if i.name == "Loopback1" and dev.mlag and owner.get(ip) == f"{dev.mlag.peer}:Loopback1":
+                continue  # the two leaves of an MLAG pair share one VTEP address
             if ip in owner:
                 problems.append(f"duplicate IP {ip} on {owner[ip]} and {dev.name}:{i.name}")
             owner[ip] = f"{dev.name}:{i.name}"
