@@ -1098,3 +1098,63 @@ $("#theme").addEventListener("change", e => {
 });
 
 boot().catch(e => { const b = $("#banner"); b.hidden = false; b.textContent = `Can't reach the netlab API: ${e.message}`; });
+
+
+// ---------------------------------------------------------------- intent guide
+// Content lives in help/intent.html; examples get a Copy button that fills in this lab's name.
+let helpLoaded = false;
+
+function intentKind() {
+  const t = $("#intent-text").value;
+  if (/^\s{2,}branch:/m.test(t)) return "h-branch";
+  if (/^\s{2,}campus:/m.test(t)) return "h-campus";
+  if (/^\s{2,}pools:/m.test(t)) return "h-fabric";
+  return "h-basics";
+}
+
+async function openIntentHelp(section) {
+  const dlg = $("#intent-help"), box = $("#intent-help-content");
+  if (!dlg.open) dlg.showModal();
+  if (!helpLoaded) {
+    try {
+      const r = await fetch("help/intent.html", { cache: "no-cache" });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      box.innerHTML = await r.text();
+      helpLoaded = true;
+      box.querySelectorAll("pre[data-example]").forEach(pre => {
+        const b = document.createElement("button");
+        b.className = "copy ghost"; b.textContent = "Copy";
+        b.title = "Copy this example, with design set to this lab";
+        b.addEventListener("click", async () => {
+          const lab = S.lab || "mylab";
+          const text = pre.firstChild.textContent.replace(/\bmylab\b/g, lab);
+          try { await navigator.clipboard.writeText(text); b.textContent = "Copied"; }
+          catch { b.textContent = "Select and copy"; }
+          setTimeout(() => { b.textContent = "Copy"; }, 1600);
+        });
+        pre.append(b);
+      });
+      box.querySelectorAll(".help-nav a").forEach(a => a.addEventListener("click", e => {
+        e.preventDefault(); showHelpSection(a.getAttribute("href").slice(1));
+      }));
+    } catch (err) {
+      box.innerHTML = `<p class="hint">The guide could not be loaded (${err.message}). It is also in docs/USER-GUIDE.md.</p>`;
+      return;
+    }
+  }
+  showHelpSection(section || intentKind());
+}
+
+function showHelpSection(id) {
+  const box = $("#intent-help-content"), el = box.querySelector(`#${id}`);
+  if (el) el.scrollIntoView({ block: "start" });
+  box.querySelectorAll(".help-nav a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === `#${id}`));
+}
+
+$("#intent-help-btn").addEventListener("click", () => openIntentHelp());
+$("#intent-help-side").addEventListener("click", () => openIntentHelp());
+$("#intent-help-close").addEventListener("click", () => $("#intent-help").close());
+$("#intent-help").addEventListener("click", e => { if (e.target.id === "intent-help") e.target.close(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "F1" && !$("#view-intent").hidden) { e.preventDefault(); openIntentHelp(); }
+});

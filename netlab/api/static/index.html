@@ -93,19 +93,22 @@
       <div class="savebar">
         <button id="save-intent" class="primary" disabled>Save intent</button>
         <button id="revert-intent" class="ghost" disabled>Discard changes</button>
+        <button id="intent-help-btn" class="ghost" title="How to write an intent (F1)">Intent guide</button>
         <span id="intent-msg" class="msg"></span>
       </div>
       <ul id="intent-errors" class="errors"></ul>
     </div>
     <aside class="ref">
-      <h2>What intent controls</h2>
+      <h2>Intent kinds</h2>
       <dl>
-        <dt>pools</dt><dd>Address ranges and ASNs. Roles listed first in <code>asn</code> sit higher in the fabric.</dd>
-        <dt>underlay</dt><dd>eBGP between directly cabled switches, with ECMP.</dd>
-        <dt>overlay</dt><dd><code>none</code> routes host ports directly. <code>evpn-vxlan</code> adds VTEPs, route servers and tenants.</dd>
-        <dt>tenants</dt><dd>A VRF with an L3 VNI, and networks with a VLAN, L2 VNI, prefix and gateway.</dd>
-        <dt>attachments</dt><dd>Which network each host joins, written <code>tenant/network</code>, and its address.</dd>
+        <dt>pools</dt><dd>A data center fabric: address and ASN pools, eBGP underlay, optional EVPN-VXLAN tenants and multihomed hosts.</dd>
+        <dt>branch</dt><dd>A medium branch: WAN routers as VRRP gateways, access switches, VLANs in VRFs.</dd>
+        <dt>campus</dt><dd>A collapsed-core campus: MLAG core, OSPF, MPLS WAN, local or backhauled internet.</dd>
+        <dt>attachments</dt><dd>Hosts: which network each joins and its address.</dd>
       </dl>
+      <p class="hint">Roles in the design decide what the intent does with each device.</p>
+      <button id="intent-help-side" class="primary">Open the intent guide</button>
+    </aside>
     </aside>
   </section>
 
@@ -203,6 +206,14 @@
     </div>
   </section>
 </main>
+
+<dialog id="intent-help" class="help" aria-labelledby="intent-help-title">
+  <header class="help-head">
+    <h2 id="intent-help-title">Intent guide</h2>
+    <button id="intent-help-close" class="ghost" aria-label="Close the intent guide">Close</button>
+  </header>
+  <div id="intent-help-content" class="help-content"><p class="hint">Loading…</p></div>
+</dialog>
 
 <dialog id="new-dialog">
   <form method="dialog" id="new-form">

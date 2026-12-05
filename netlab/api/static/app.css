@@ -292,3 +292,25 @@ body.resizing .term-panel { pointer-events: none; }
 /* role picker */
 .role-pick { display: flex; flex-direction: column; gap: 6px; }
 .role-pick select, .role-pick input { width: 100%; }
+
+/* intent guide */
+dialog.help { width: min(1040px, 94vw); height: min(86vh, 900px); padding: 0; display: flex; flex-direction: column; }
+dialog.help:not([open]) { display: none; }
+.help-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.help-head h2 { margin: 0; font-size: 16px; color: var(--ink); }
+.help-content { flex: 1; min-height: 0; display: grid; grid-template-columns: 200px minmax(0, 1fr); }
+.help-nav { border-right: 1px solid var(--line); padding: 12px 8px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.help-nav a { color: var(--ink-2); text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 13px; }
+.help-nav a:hover, .help-nav a.on { color: var(--ink); background: var(--paper); }
+.help-body { overflow: auto; padding: 4px 24px 32px; line-height: 1.55; font-size: 14px; }
+.help-body section { max-width: 76ch; padding-top: 14px; }
+.help-body h3 { font-size: 15px; margin: 14px 0 6px; color: var(--ink); }
+.help-body p, .help-body li { color: var(--ink); }
+.help-body code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--paper); padding: 1px 4px; border-radius: 4px; }
+.help-code { position: relative; font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; line-height: 1.5;
+  background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow: auto; white-space: pre; }
+.help-code .copy { position: absolute; top: 8px; right: 8px; font-family: inherit; font-size: 12px; padding: 3px 10px; }
+.help-table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 8px 0 12px; }
+.help-table th, .help-table td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.help-table th { color: var(--ink-2); font-weight: 600; }
+@media (max-width: 720px) { .help-content { grid-template-columns: 1fr; } .help-nav { display: none; } }

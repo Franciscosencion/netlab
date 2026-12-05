@@ -1,0 +1,260 @@
+<nav class="help-nav" aria-label="Intent guide sections">
+  <a href="#h-basics">How an intent works</a>
+  <a href="#h-which">Which intent do I need?</a>
+  <a href="#h-fabric">Data center fabric</a>
+  <a href="#h-multihoming">Multihomed hosts</a>
+  <a href="#h-branch">Branch site</a>
+  <a href="#h-campus">Campus</a>
+  <a href="#h-hosts">Hosts and attachments</a>
+  <a href="#h-errors">Checking and errors</a>
+  <a href="#h-later">Coming later</a>
+</nav>
+<div class="help-body">
+
+<section id="h-basics">
+<h3>How an intent works</h3>
+<p>A lab has two halves. The <b>design</b> (Design tab) says which devices exist, what role each
+plays and how they are cabled. The <b>intent</b> (this tab) says what the network should do:
+addresses, routing, VLANs, which host joins which network. netlab reads both and generates every
+device's configuration.</p>
+<p>The two meet through <b>roles</b>. A device's role in the design (<code>spine</code>,
+<code>leaf</code>, <code>wan-router</code>, <code>core</code>…) decides what the intent does with
+it. Rename a role in one place and change it in the other.</p>
+<p>Every intent has the same frame. Under <code>spec</code> you choose <b>one</b> kind:
+<code>pools</code> for a data center fabric, <code>branch</code> or <code>campus</code>.</p>
+<pre class="help-code">apiVersion: netlab.io/v1
+kind: FabricIntent
+metadata:
+  name: mylab            # the lab's name
+spec:
+  design: mylab          # the design this intent belongs to: the lab's name
+  pools: …               # a data center fabric, or
+  branch: …              # a branch site, or
+  campus: …              # a campus
+  attachments: […]       # optional: hosts, their network and address</pre>
+<p>The quickest start is a <b>starting point</b>: <b>New lab</b> offers a working design and intent
+for each kind, which you then change.</p>
+</section>
+
+<section id="h-which">
+<h3>Which intent do I need?</h3>
+<table class="help-table">
+<thead><tr><th>You are building</th><th>Section</th><th>Starting point</th></tr></thead>
+<tbody>
+<tr><td>Spine and leaf fabric, routed or EVPN-VXLAN, with single or multihomed hosts</td><td><code>pools</code> (+ <code>overlay</code>, <code>tenants</code>)</td><td>phase0, evpn1, evpnmh</td></tr>
+<tr><td>Medium branch: two WAN routers as gateways, access switches, VLANs in VRFs</td><td><code>branch</code></td><td>branch-ieork01</td></tr>
+<tr><td>Single-building campus: collapsed core, MPLS WAN, local or backhauled internet</td><td><code>campus</code></td><td>campus-iedub01</td></tr>
+<tr><td>Just the devices, configured by hand or with Ansible</td><td>No intent needed: deploy with <b>Configuration: None</b> on the Lab tab</td><td>any</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="h-fabric">
+<h3>Data center fabric</h3>
+<p><b>Design:</b> switches with tier roles such as <code>spine</code> and <code>leaf</code>, cabled
+leaf to spine. Hosts cable to leaves. <b>Every switch role must appear in
+<code>pools.asn</code></b>; the order there is the tier order, top first.</p>
+<pre class="help-code" data-example>spec:
+  design: mylab
+  pools:
+    loopback: 10.0.0.0/24      # Loopback0 per switch: router id, EVPN peering
+    vtep: 10.0.1.0/24          # Loopback1 per VTEP (evpn-vxlan only)
+    p2p: 10.255.0.0/22         # a /31 per fabric link
+    asn:
+      spine: 65000             # one number: shared by every spine
+      leaf: 65101-65199        # a range: one ASN per leaf
+  underlay:
+    protocol: ebgp
+  overlay:
+    type: evpn-vxlan           # or none: routed host ports, no tenants
+    vtep_roles: [leaf]
+    route_server_roles: [spine]
+  tenants:
+    - name: blue
+      l3vni: 50001
+      networks:
+        - {name: web, vlan: 10, l2vni: 10010, prefix: 192.168.10.0/24, gateway: 192.168.10.1}
+  attachments:
+    - {host: h1, network: blue/web, ip: 192.168.10.11/24}</pre>
+<table class="help-table">
+<thead><tr><th>Field</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>pools.loopback</code></td><td>required</td><td>Loopback0 addresses, given out in tier order, then natural name order (lf2 before lf10)</td></tr>
+<tr><td><code>pools.vtep</code></td><td>needed for evpn-vxlan</td><td>Loopback1 on VTEPs, at the same offset as each switch's Loopback0</td></tr>
+<tr><td><code>pools.p2p</code></td><td>required</td><td>A /31 for every switch-to-switch link</td></tr>
+<tr><td><code>pools.asn</code></td><td>required</td><td>Per role: one number shared by the role, or <code>first-last</code> for one ASN per switch</td></tr>
+<tr><td><code>underlay.maximum_paths</code></td><td>4</td><td>ECMP paths</td></tr>
+<tr><td><code>underlay.fabric_mtu</code></td><td>9000</td><td>MTU of fabric links</td></tr>
+<tr><td><code>overlay.type</code></td><td><code>none</code></td><td><code>none</code>: hosts on routed ports, networks under <code>spec.networks</code>. <code>evpn-vxlan</code>: networks inside <code>tenants</code></td></tr>
+<tr><td><code>overlay.vtep_roles</code></td><td>last role in <code>asn</code></td><td>Roles that act as VTEPs</td></tr>
+<tr><td><code>overlay.route_server_roles</code></td><td>first role in <code>asn</code></td><td>Roles that act as EVPN route servers (next hop unchanged)</td></tr>
+<tr><td><code>overlay.anycast_mac</code></td><td>00:1c:73:00:00:99</td><td>Virtual router MAC of the anycast gateways</td></tr>
+<tr><td><code>networks[]</code></td><td></td><td>overlay none: <code>name</code>, <code>prefix</code>, <code>gateway</code></td></tr>
+<tr><td><code>tenants[]</code></td><td></td><td>A VRF: <code>name</code>, <code>l3vni</code>, and <code>networks</code> with <code>name</code>, <code>vlan</code>, <code>l2vni</code>, <code>prefix</code>, <code>gateway</code></td></tr>
+</tbody>
+</table>
+<p>With overlay <code>none</code>, write <code>networks</code> directly under <code>spec</code> and
+attach hosts by the network's name. With <code>evpn-vxlan</code>, attach them as
+<code>tenant/network</code>.</p>
+</section>
+
+<section id="h-multihoming">
+<h3>Multihomed hosts (EVPN all-active)</h3>
+<p>Nothing to switch on: <b>cable a host to two or more leaves</b> in the design and attach it as
+usual. netlab makes it an EVPN Ethernet Segment:</p>
+<ul>
+<li>a Port-Channel on every leaf it connects to, numbered by <code>lag_id</code> (default 10, 11, 12… in host name order);</li>
+<li>an ESI, ES-import route target and LACP system id derived from that number, the same on every leaf;</li>
+<li>a <code>bond0</code> with LACP on the host, carrying its address.</li>
+</ul>
+<pre class="help-code">attachments:
+  - {host: h1, network: blue/web, ip: 192.168.10.11/24}              # cabled to lf01 and lf02
+  - {host: db1, network: blue/app, ip: 192.168.20.5/24, lag_id: 40}  # pick the number yourself</pre>
+</section>
+
+<section id="h-branch">
+<h3>Branch site</h3>
+<p>The medium branch of the Network Infrastructure Design series. <b>Design:</b> devices with role
+<code>wan-router</code> (the gateways) and <code>access</code>, cabled router to switch; hosts on
+access switch ports. Names end in their number: odd is side A (active gateway, root bridge), even
+is side B. Router-to-switch links become trunks carrying every VLAN; access ports cabled to a host
+become user ports (data untagged, voice tagged).</p>
+<pre class="help-code" data-example>spec:
+  design: mylab
+  branch:
+    site_name: Cork
+    vlans:
+      - {id: 10, name: corp-users, vrf: corp, subnet: 10.64.16.0/23}
+      - {id: 20, name: corp-voice, vrf: corp, subnet: 10.64.18.0/24}
+      - {id: 30, name: iot, vrf: iot, subnet: 10.64.19.0/24}
+    access_ports: {vlan: 10, voice_vlan: 20}
+  attachments:
+    - {host: h1, network: corp-users, ip: 10.64.16.101/23}</pre>
+<table class="help-table">
+<thead><tr><th>Field</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>site_name</code></td><td>required</td><td>Shown in each config's header</td></tr>
+<tr><td><code>domain_name</code>, <code>mgmt_vrf</code></td><td>net.example.com, mgmt</td><td>DNS domain; VRF of the management services</td></tr>
+<tr><td><code>ntp_servers</code>, <code>syslog_servers</code>, <code>dns_servers</code></td><td>none</td><td>Reached through the management VRF</td></tr>
+<tr><td><code>vlans[]</code></td><td>required</td><td><code>id</code>, <code>name</code>, <code>vrf</code>, <code>subnet</code></td></tr>
+<tr><td><code>access_ports</code></td><td>required</td><td><code>vlan</code> (data) and optional <code>voice_vlan</code></td></tr>
+<tr><td><code>gateway_host</code>, <code>router_host_offset</code></td><td>1, 1</td><td>VRRP address is host .1; routers follow it, side A first (.2, .3)</td></tr>
+<tr><td><code>vrrp_group</code>, <code>vrrp_priority_side_a</code>, <code>_side_b</code></td><td>1, 110, 100</td><td>Side A must be higher</td></tr>
+<tr><td><code>stp_priority_side_a</code>, <code>_side_b</code></td><td>4096, 8192</td><td>Multiples of 4096; side A router is the root</td></tr>
+<tr><td><code>wan_router_role</code>, <code>access_role</code></td><td>wan-router, access</td><td>Which design roles are routers and access switches</td></tr>
+</tbody>
+</table>
+<p>The output matches the series' Ansible example line for line, so a branch deployed from this
+intent passes the series' <code>drift.yml</code>.</p>
+</section>
+
+<section id="h-campus">
+<h3>Campus</h3>
+<p>A single-building campus with a collapsed core. <b>Design</b> needs these roles:</p>
+<table class="help-table">
+<thead><tr><th>Role</th><th>How many, cabled to</th></tr></thead>
+<tbody>
+<tr><td><code>core</code></td><td>Exactly two, the MLAG pair. Links between them form the peer-link</td></tr>
+<tr><td><code>access</code></td><td>Any number, each cabled to both cores (one port-channel)</td></tr>
+<tr><td><code>wan-router</code></td><td>Cabled to both cores, and each to its own <code>provider</code></td></tr>
+<tr><td><code>provider</code></td><td>Lab stand-in for an MPLS provider, one per WAN router</td></tr>
+<tr><td><code>external-firewall</code></td><td>Local internet only: cabled to both cores and to one external switch. The first is the primary</td></tr>
+<tr><td><code>external-switch</code></td><td>Local internet only: a pair with links between them (the edge trunk)</td></tr>
+<tr><td><code>external-router</code></td><td>Local internet only: cabled to one external switch and its own <code>isp</code></td></tr>
+<tr><td><code>isp</code></td><td>Lab stand-in for an ISP, one per external router</td></tr>
+</tbody>
+</table>
+<pre class="help-code" data-example>spec:
+  design: mylab
+  campus:
+    site_name: Dublin
+    site_block: 10.65.0.0/16        # advertised to the WAN as one summary
+    loopbacks: 10.65.255.0/24
+    p2p: 10.65.254.0/24
+    vlans:                          # gateway .1 (anycast), cores .2 and .3
+      - {id: 10, name: corp-users, subnet: 10.65.0.0/23}
+      - {id: 20, name: corp-voice, subnet: 10.65.2.0/24}
+    access_ports: {vlan: 10, voice_vlan: 20}
+    asn: 65101                      # WAN routers
+    wan:
+      providers: {mpls-a: 64512, mpls-b: 64513}
+      summary: 10.64.0.0/10         # what the WAN routers put into OSPF
+    internet: local                 # or backhaul
+    internet_asn: 65201
+    isps: {isp-a: 64601, isp-b: 64602}
+    edge_vlan: 100
+    edge_subnet: 10.65.253.0/29
+  attachments:
+    - {host: h1, network: corp-users, ip: 10.65.0.101/23}</pre>
+<table class="help-table">
+<thead><tr><th>Field</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>site_block</code></td><td>required</td><td>The campus summary sent to the WAN; every pool and VLAN must sit inside it, and it inside <code>wan.summary</code></td></tr>
+<tr><td><code>loopbacks</code>, <code>p2p</code></td><td>required</td><td>A /32 per router, firewall and core; a /31 per routed link</td></tr>
+<tr><td><code>vlans[]</code>, <code>access_ports</code></td><td>required</td><td>As in a branch, without VRFs</td></tr>
+<tr><td><code>asn</code></td><td>required</td><td>The WAN routers (iBGP between them)</td></tr>
+<tr><td><code>wan.providers</code></td><td>required</td><td>Each provider router and its ASN; never two WAN routers on one provider</td></tr>
+<tr><td><code>wan.summary</code></td><td>10.64.0.0/10</td><td>One OSPF summary for everything learned from the WAN</td></tr>
+<tr><td><code>wan.lab_prefixes</code></td><td>10.96.0.0/16, 10.64.16.0/20</td><td>What the provider routers announce (the DC, another site); .1 of each answers ping</td></tr>
+<tr><td><code>internet</code></td><td>local</td><td><code>local</code>: firewalls, external switches, routers and ISPs. <code>backhaul</code>: none of them; the default comes over the WAN</td></tr>
+<tr><td><code>internet_asn</code></td><td>65201</td><td>External routers and the primary firewall (iBGP)</td></tr>
+<tr><td><code>isps</code></td><td>required for local</td><td>Each ISP router and its ASN; never two external routers on one ISP</td></tr>
+<tr><td><code>edge_vlan</code>, <code>edge_subnet</code></td><td>100, required for local</td><td>The external switches' VLAN and the routed ports on it: firewalls first, then routers</td></tr>
+<tr><td><code>internet_test_address</code></td><td>198.51.100.1</td><td>Held by every ISP (by every provider when backhauled)</td></tr>
+<tr><td><code>virtual_mac</code></td><td>00:1c:73:00:00:99</td><td>Anycast gateway MAC on the cores</td></tr>
+</tbody>
+</table>
+<p>Routing: OSPF area 0 joins the cores, WAN routers and firewalls. The WAN routers summarise both
+ways; with local internet, the primary firewall learns the default from the external routers over
+iBGP and puts it into OSPF as a type 5 external.</p>
+</section>
+
+<section id="h-hosts">
+<h3>Hosts and attachments</h3>
+<p>An attachment gives a Linux host its network and address. The host must be cabled in the
+design; netlab adds the address on <code>eth1</code> (or <code>bond0</code> when multihomed) and
+routes through the gateway.</p>
+<table class="help-table">
+<thead><tr><th>Intent</th><th><code>network</code> is</th><th>Gateway</th></tr></thead>
+<tbody>
+<tr><td>Fabric, overlay none</td><td>a name from <code>spec.networks</code></td><td>the network's <code>gateway</code></td></tr>
+<tr><td>Fabric, evpn-vxlan</td><td><code>tenant/network</code></td><td>the anycast gateway</td></tr>
+<tr><td>Branch</td><td>a VLAN name</td><td>the VRRP address (host .1)</td></tr>
+<tr><td>Campus</td><td>a VLAN name</td><td>the anycast gateway (host .1)</td></tr>
+</tbody>
+</table>
+<p>The address must be inside the network and must not be its gateway (or, in a campus, a core
+switch's address).</p>
+</section>
+
+<section id="h-errors">
+<h3>Checking and errors</h3>
+<p>There are two checks, and each tells you where the problem is:</p>
+<ul>
+<li><b>Save intent</b> checks the intent on its own: field names, types, ranges, overlaps. Errors list
+under the editor with the path of the field, such as <code>spec.pools.asn</code>.</li>
+<li><b>Configs → Generate configs</b> checks the intent against the design: roles without an ASN,
+pools too small, missing cabling, a WAN router without its own provider. Then lint checks the result:
+duplicate addresses, BGP sessions that do not match on both sides.</li>
+</ul>
+<table class="help-table">
+<thead><tr><th>Message</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td>role 'x' has no ASN in pools.asn</td><td>Add the role to <code>pools.asn</code>, or change the device's role</td></tr>
+<tr><td>evpn-vxlan needs pools.vtep</td><td>Add <code>pools.vtep</code></td></tr>
+<tr><td>unknown network 'x'</td><td>Use a network that exists; with evpn-vxlan write <code>tenant/network</code></td></tr>
+<tr><td>… too small</td><td>Widen that pool</td></tr>
+<tr><td>a collapsed core needs exactly two devices with role 'core'</td><td>Set two devices to <code>core</code> in the design</td></tr>
+<tr><td>… both use mpls-a</td><td>Give each WAN router (or external router) its own upstream</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="h-later">
+<h3>Coming later</h3>
+<p>Planned intents, not yet supported: EVPN-VXLAN with MLAG, Layer 2 EVPN multicast, Layer 3 EVPN
+multicast (OISM), PEG to an external PIM domain, MPLS L3VPN on Cisco XRd with IS-IS or OSPF, and
+multi data center with EVPN gateways.</p>
+</section>
+
+</div>

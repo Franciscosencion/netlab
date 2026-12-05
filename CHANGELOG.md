@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.0
+- Intent guide: a help dialog on the Intent tab (button or F1), opening at the section for the
+  intent being edited. It explains how design and intent fit together, which intent to choose,
+  every field of the fabric, branch and campus intents with defaults, multihomed hosts,
+  attachments, checking and common errors, and what is planned. Examples copy with the lab's
+  name, and a test validates them against the model.
+- The Intent tab's side panel lists the three intent kinds and opens the guide.
+
 ## 0.16.1
 - Fixed: Management0 stayed in the default VRF, because containerlab's CLAB_MGMT_VRF does not
   move it when the startup config is enforced. Every cEOS config now moves it with

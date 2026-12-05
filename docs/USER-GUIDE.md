@@ -69,6 +69,14 @@ this browser. Wheel zooms the topology, dragging empty space pans it.
 - **Download Ansible inventory** (shown while SSH access is on) gives an inventory for the lab;
   see [Configuring a lab with Ansible](#configuring-a-lab-with-ansible).
 
+## Intent guide
+
+The Intent tab has a built-in guide: press **Intent guide** (or F1 while on the tab). It opens at the
+section for the kind of intent you are editing (fabric, branch or campus) and covers how design and
+intent fit together, which intent to choose, every field with its default, multihomed hosts,
+attachments, and the common errors with their fixes. Each example has a **Copy** button that sets
+`design` to the current lab. The examples are tested against the intent model, so they stay valid.
+
 ## Branch sites
 
 Start a new lab from **branch-ieork01** to get the Cork medium branch of the Network Infrastructure
