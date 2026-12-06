@@ -8,6 +8,7 @@
 - Clear errors for a ticked leaf with no peer, a ticked leaf that is not a VTEP, and a host
   dual-homed from an MLAG leaf to a leaf outside its pair.
 - New example `evpnmix` (one MLAG pair, one EVPN multihoming pair); browser check `ui_mlag`.
+- Proven on a cluster: MLAG pairs, EVPN multihoming beside them, bridging and routing between hosts.
 
 ## 0.20.0
 - EVPN-VXLAN with MLAG: `overlay.dual_homing: mlag`. Leaves cabled to each other form a pair:

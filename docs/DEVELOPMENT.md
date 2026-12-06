@@ -54,8 +54,8 @@ Every protocol feature followed the same path, and new ones should too:
 | `phase0` | eBGP underlay, routed host ports, ECMP | `tests/test_engine.py` |
 | `evpn1` | EVPN-VXLAN, tenant VRF, anycast gateway, symmetric IRB | `tests/test_evpn.py` |
 | `evpnmh` | EVPN all-active multihoming, LACP, failover | `tests/test_multihoming.py` |
-| `evpnmlag` | EVPN-VXLAN with MLAG leaf pairs (golden, not yet proven on a cluster) | `tests/test_mlag.py` |
-| `evpnmix` | One MLAG pair and one EVPN multihoming pair (golden, not yet proven on a cluster) | `tests/test_mlag.py` |
+| `evpnmlag` | EVPN-VXLAN with MLAG leaf pairs, proven on a cluster | `tests/test_mlag.py` |
+| `evpnmix` | One MLAG pair and one EVPN multihoming pair, proven on a cluster | `tests/test_mlag.py` |
 
 ## Adding a platform
 
