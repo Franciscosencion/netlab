@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.1
+- Fixed: IGMP snooping state was not synced between MLAG peers in Clabernetes. The sync runs over
+  TCP port 50007 and the pod's firewall dropped its replies, as with MLAG's port 4432. The
+  `netlab-mlag-replies` event handler on MLAG leaves and campus cores now lets both in.
+
 ## 0.25.0
 - The IGMP snooping querier is sourced from a loopback in the tenant VRF (the VRF of the SVIs),
   not the default VRF. A tenant's `multicast.loopback_pool` gives each VTEP that loopback

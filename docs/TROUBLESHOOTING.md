@@ -94,6 +94,17 @@ bash sudo iptables -I INPUT 1 -p tcp --sport 4432 -j ACCEPT
 
 ## Labs
 
+### IGMP snooping state not synced between MLAG peers
+
+`show ip igmp snooping groups mlag` stays empty on the peer, and a capture on Vlan4094 shows SYNs to
+TCP port 50007 answered by SYN-ACKs that never complete. It is the same container firewall issue
+as MLAG's port 4432: the replies from port 50007 are dropped. netlab's MLAG configs (0.25.1 and
+later) let both ports in with the `netlab-mlag-replies` event handler. By hand, on both peers:
+
+```text
+bash sudo iptables -I INPUT 1 -p tcp --sport 50007 -j ACCEPT
+```
+
 ### Devices restart after Destroy
 **Cause seen:** Deploy was pressed while the lab was running; a deploy rebuilds every device.
 Since 0.6 Deploy reads **Redeploy** on a running lab and asks first.
