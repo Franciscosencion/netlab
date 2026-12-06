@@ -357,7 +357,15 @@ multicast:
 
 A network can set `underlay_group` to choose its group. Rejected: a pool outside 232.0.0.0/8, a
 pool with no host offset for a VLAN, two VLANs on one group, `multicast.l2` without
-`evpn-vxlan`, and MLAG leaf pairs (not supported with multicast yet).
+`evpn-vxlan`, and MLAG pairs without `pools.mlag_vtep`.
+
+With MLAG leaf pairs (example `examples/evpnmcastmix`), following Arista's Multicast EVPN MLAG
+design: each leaf keeps its own Loopback1 as `vxlan source-interface` and roots its own PIM-SSM
+tree; the pair shares Loopback2 from `pools.mlag_vtep` as `vxlan mlag source-interface`; RDs stay
+unique per leaf; routes from the MLAG peer get `set origin incomplete` (RM-MLAG-PEER-IN), so the
+spines reach each leaf's own VTEP over its own uplinks. MLAG syncs IGMP state, both leaves send
+SMET routes, and the pair splits the underlay groups so a host gets one copy. MLAG pairs without
+multicast keep one shared Loopback1, as before.
 
 ## Allocation rules
 

@@ -61,6 +61,9 @@ interface Vlan{{ v.vlan }}
 {% if dev.vtep %}
 interface Vxlan1
    vxlan source-interface Loopback1
+{% if dev.mlag_vtep %}
+   vxlan mlag source-interface Loopback2
+{% endif %}
    vxlan udp-port 4789
 {% if dev.mlag %}
    vxlan virtual-router encapsulation mac-address mlag-system-id

@@ -98,6 +98,7 @@ class SwitchModel(BaseModel):
     anycast_mac: str | None = None
     port_channels: list[PortChannel] = []
     mlag: MlagPeering | None = None
+    mlag_vtep: IPv4Interface | None = None  # shared VTEP (Loopback2) of an EVPN multicast MLAG pair
     multicast: bool = False  # PIM sparse mode on the fabric links (Layer 2 EVPN multicast)
     igmp_querier: str | None = None  # IGMP snooping querier address on a VTEP
     internet: bool = False
@@ -127,6 +128,7 @@ def es_identity(lag_id: int) -> dict:
 class Allocations:
     loopbacks: dict[str, IPv4Interface] = field(default_factory=dict)
     vteps: dict[str, IPv4Interface] = field(default_factory=dict)
+    mlag_vteps: dict[str, IPv4Interface] = field(default_factory=dict)  # shared, EVPN multicast pairs
     asns: dict[str, int] = field(default_factory=dict)
     p2p: dict[str, dict[str, IPv4Interface]] = field(default_factory=dict)  # link id -> node -> ip
     mlag: dict[str, dict[str, IPv4Interface]] = field(default_factory=dict)  # pair -> {node: 4094, node+"/l3": 4093}
@@ -135,6 +137,7 @@ class Allocations:
         return {
             "loopbacks": {k: str(v) for k, v in self.loopbacks.items()},
             **({"vteps": {k: str(v) for k, v in self.vteps.items()}} if self.vteps else {}),
+            **({"mlag_vteps": {k: str(v) for k, v in self.mlag_vteps.items()}} if self.mlag_vteps else {}),
             "asns": dict(self.asns),
             "p2p": {k: {n: str(ip) for n, ip in v.items()} for k, v in self.p2p.items()},
             **({"mlag": {k: {n: str(ip) for n, ip in v.items()} for k, v in self.mlag.items()}} if self.mlag else {}),
@@ -304,8 +307,21 @@ def allocate(design: Design, intent: FabricIntent) -> Allocations:
                 raise EngineError(f"vtep pool {pools.vtep} too small")
             alloc.vteps[node] = IPv4Interface(f"{vt_hosts[i]}/32")
     pairs = ctx.mlag_pairs()
-    for a, b in pairs:  # an MLAG pair is one VTEP to the fabric: the first leaf's address
-        alloc.vteps[b] = alloc.vteps[a]
+    if pairs and intent.spec.multicast.l2:
+        # EVPN multicast on MLAG: each leaf keeps its own Loopback1 (it roots its own PIM-SSM tree
+        # and decides which underlay groups it joins); the pair shares Loopback2 for unicast.
+        if pools.mlag_vtep is None:
+            raise EngineError("multicast with MLAG leaf pairs needs pools.mlag_vtep "
+                              "(the shared VTEP address of each pair, Loopback2)")
+        hosts = list(pools.mlag_vtep.hosts())
+        for a, b in pairs:
+            i = switches.index(a)
+            if i >= len(hosts):
+                raise EngineError(f"mlag_vtep pool {pools.mlag_vtep} too small")
+            alloc.mlag_vteps[a] = alloc.mlag_vteps[b] = IPv4Interface(f"{hosts[i]}/32")
+    else:
+        for a, b in pairs:  # an MLAG pair is one VTEP to the fabric: the first leaf's address
+            alloc.vteps[b] = alloc.vteps[a]
 
     second = {b for _, b in pairs}
     for role, spec in pools.asn.items():
@@ -380,6 +396,11 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
                 )
             )
             advertise[node].append(vt.network)
+        if node in alloc.mlag_vteps:
+            mv = alloc.mlag_vteps[node]
+            ifaces[node].append(Interface(name="Loopback2", clab_name="lo2", ip=mv, kind="loopback",
+                                          description="MLAG shared VTEP"))
+            advertise[node].append(mv.network)
         l2m = spec.multicast.l2
         if l2m and l2m.querier_pool and ctx.is_vtep(node):
             off = int(lo.ip) - int(spec.pools.loopback.network_address)
@@ -599,9 +620,6 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
     vrfs = sorted((Vrf(name=t.name, l3vni=t.l3vni) for t in spec.tenants), key=lambda v: v.name)
     l2m = spec.multicast.l2
     if l2m:
-        if ctx.mlag_pairs():
-            raise EngineError("multicast.l2 with MLAG leaf pairs is not supported yet: "
-                              "use EVPN multihoming for dual-homed hosts")
         by_vlan = {n.vlan: n for t in spec.tenants for n in t.networks}
         seen: dict[str, int] = {}
         for v in vlans:
@@ -643,6 +661,7 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
             evpn_neighbors=sorted(evpn_nbrs[node], key=ip_key),
             route_server=ctx.evpn and design.nodes[node].role in ctx.rs_roles,
             vtep=alloc.vteps.get(node),
+            mlag_vtep=alloc.mlag_vteps.get(node),
             vlans=vlans if is_vtep else [],
             vrfs=vrfs if is_vtep else [],
             anycast_mac=spec.overlay.anycast_mac if is_vtep else None,

@@ -94,12 +94,43 @@ def test_multicast_needs_evpn():
         FabricIntent.model_validate(i)
 
 
-def test_multicast_with_mlag_is_not_supported_yet():
+MIX = ROOT / "examples" / "evpnmcastmix"
+
+
+@pytest.mark.parametrize("node", NODES)
+def test_evpnmcastmix_configs_match_golden(node):
+    r = build(raw("design.yaml", MIX), raw("intent.yaml", MIX))
+    assert render_configs(r)[node] == (Path(__file__).parent / "golden" / "evpnmcastmix" / f"{node}.cfg").read_text()
+
+
+def test_mlag_pair_keeps_unique_vteps_and_shares_loopback2():
+    r = build(raw("design.yaml", MIX), raw("intent.yaml", MIX))
+    lf01, lf02 = r.switches["iedub02-lf01"], r.switches["iedub02-lf02"]
+    assert (str(lf01.vtep.ip), str(lf02.vtep.ip)) == ("10.255.1.3", "10.255.1.4")
+    assert lf01.mlag_vtep == lf02.mlag_vtep and str(lf01.mlag_vtep.ip) == "10.255.2.3"
+    assert lf01.asn == lf02.asn
+    assert r.switches["iedub02-lf03"].mlag_vtep is None
+    c = render_configs(r)["iedub02-lf01"]
+    for line in ("   vxlan source-interface Loopback1\n", "   vxlan mlag source-interface Loopback2\n",
+                 "   neighbor MLAG-PEER route-map RM-MLAG-PEER-IN in\n", "   set origin incomplete\n",
+                 "      network 10.255.2.3/32\n", "   mlag 10\n", "      redistribute igmp\n"):
+        assert line in c
+    assert "evpn ethernet-segment" in render_configs(r)["iedub02-lf03"]
+    assert lint(r) == []
+
+
+def test_multicast_mlag_needs_the_shared_pool():
+    i = raw("intent.yaml", MIX)
+    del i["spec"]["pools"]["mlag_vtep"]
+    with pytest.raises(EngineError, match="needs pools.mlag_vtep"):
+        build(raw("design.yaml", MIX), i)
+
+
+def test_mlag_without_multicast_is_unchanged():
     mlag = ROOT / "examples" / "evpnmlag"
-    i = raw("intent.yaml", mlag)
-    i["spec"]["multicast"] = {"l2": {}}
-    with pytest.raises(EngineError, match="MLAG leaf pairs is not supported yet"):
-        build(raw("design.yaml", mlag), i)
+    r = build(raw("design.yaml", mlag), raw("intent.yaml", mlag))
+    assert r.switches["iedub02-lf01"].vtep == r.switches["iedub02-lf02"].vtep
+    assert "Loopback2" not in render_configs(r)["iedub02-lf01"]
 
 
 def test_without_multicast_nothing_changes():

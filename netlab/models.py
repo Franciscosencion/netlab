@@ -128,6 +128,9 @@ class Pools(Strict):
     loopback: IPv4Network
     p2p: IPv4Network
     vtep: IPv4Network | None = None  # VTEP loopbacks (Loopback1), needed for evpn-vxlan
+    # Shared VTEP of an MLAG pair (Loopback2, vxlan mlag source-interface) when the fabric runs
+    # EVPN multicast: each leaf then keeps its own Loopback1 to root its PIM-SSM trees.
+    mlag_vtep: IPv4Network | None = None
     # role -> single ASN shared by the role, or "first-last" range (one ASN per node)
     asn: dict[str, int | str]
 

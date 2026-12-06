@@ -43,7 +43,7 @@ for each kind, which you then change.</p>
 <table class="help-table">
 <thead><tr><th>You are building</th><th>Section</th><th>Starting point</th></tr></thead>
 <tbody>
-<tr><td>Spine and leaf fabric, routed or EVPN-VXLAN, with single or multihomed hosts</td><td><code>pools</code> (+ <code>overlay</code>, <code>tenants</code>)</td><td>phase0, evpn1, evpnmh, evpnmlag, evpnmix, evpnmcast</td></tr>
+<tr><td>Spine and leaf fabric, routed or EVPN-VXLAN, with single or multihomed hosts</td><td><code>pools</code> (+ <code>overlay</code>, <code>tenants</code>)</td><td>phase0, evpn1, evpnmh, evpnmlag, evpnmix, evpnmcast, evpnmcastmix</td></tr>
 <tr><td>Medium branch: two WAN routers as gateways, access switches, VLANs in VRFs</td><td><code>branch</code></td><td>branch-ieork01</td></tr>
 <tr><td>Single-building campus: collapsed core, MPLS WAN, local or backhauled internet</td><td><code>campus</code></td><td>campus-iedub01</td></tr>
 <tr><td>Just the devices, configured by hand or with Ansible</td><td>No intent needed: deploy with <b>Configuration: None</b> on the Lab tab</td><td>any</td></tr>
@@ -158,12 +158,18 @@ route), and an IGMP snooping querier.</li>
 <tbody>
 <tr><td><code>multicast.l2.underlay_pool</code></td><td>232.1.1.0/24</td><td>Underlay SSM group per VLAN at host offset VLAN id: VLAN 10 uses 232.1.1.10. Must be inside 232.0.0.0/8</td></tr>
 <tr><td><code>multicast.l2.querier_pool</code></td><td>none</td><td>Loopback10 per VTEP (same host offset as Loopback0), used as the querier address. Without it the querier uses Loopback0</td></tr>
+<tr><td><code>pools.mlag_vtep</code></td><td>none</td><td>Needed with MLAG leaf pairs: the shared VTEP (Loopback2) of each pair, at the first leaf's host offset</td></tr>
 <tr><td><code>underlay_group</code> on a network</td><td>from the pool</td><td>Pick the VLAN's underlay group yourself. Two VLANs cannot share one</td></tr>
 </tbody>
 </table>
-<p>Dual-homed hosts use EVPN multihoming, so Join-Sync and Leave-Sync keep both leaves of an
-Ethernet Segment in step; MLAG leaf pairs are not supported with multicast yet. Example:
-<b>evpnmcast</b>, the lab of the Layer 2 EVPN multicast article. To test, install iperf on the
+<p>Dual-homed hosts work both ways. On an EVPN Ethernet Segment, Join-Sync and Leave-Sync keep
+both leaves in step. On an MLAG pair, MLAG syncs the IGMP state and both leaves send SMET routes;
+each leaf keeps its <b>own</b> VTEP address on Loopback1 (it roots its own PIM-SSM tree, and the
+pair splits the underlay groups between them so a host gets one copy) and the pair shares
+Loopback2 from <code>pools.mlag_vtep</code> as <code>vxlan mlag source-interface</code>. Routes
+learned from the MLAG peer get origin incomplete, so the spines reach each leaf's own VTEP over
+its own uplinks. Examples: <b>evpnmcast</b>, the lab of the Layer 2 EVPN multicast article, and
+<b>evpnmcastmix</b> (receiver on an MLAG pair, source on an Ethernet Segment). To test, install iperf on the
 hosts (<code>apk add iperf</code>, they have internet access), join with <code>iperf -s -u -U -B
 239.1.1.1 -i 1</code> on the receiver and send with <code>iperf -c 239.1.1.1 -u -T 5 -b 50K</code>
 on the source.</p>

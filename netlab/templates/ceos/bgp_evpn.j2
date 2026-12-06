@@ -1,3 +1,10 @@
+{% if dev.mlag_vtep %}
+{# Routes from the MLAG peer lose to the same routes learned directly, so the spines reach each
+   leaf's own VTEP address over its own uplinks, never across the peer-link (multicast RPF). #}
+route-map RM-MLAG-PEER-IN permit 10
+   set origin incomplete
+!
+{% endif %}
 {# eBGP underlay (IPv4) + eBGP EVPN overlay loopback-to-loopback.
    A peer group gets remote-as when all its neighbors share one ASN. #}
 {% set u_asns = dev.bgp_neighbors | map(attribute="asn") | unique | list %}
@@ -26,6 +33,9 @@ router bgp {{ dev.asn }}
    neighbor MLAG-PEER remote-as {{ dev.asn }}
    neighbor MLAG-PEER next-hop-self
    neighbor MLAG-PEER send-community
+{% if dev.mlag_vtep %}
+   neighbor MLAG-PEER route-map RM-MLAG-PEER-IN in
+{% endif %}
    neighbor {{ dev.mlag.l3_peer_ip }} peer group MLAG-PEER
    neighbor {{ dev.mlag.l3_peer_ip }} description {{ dev.mlag.peer }}
 {% endif %}

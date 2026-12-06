@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.23.0
+- Layer 2 EVPN multicast on MLAG leaf pairs, after Arista's Multicast EVPN MLAG design: each leaf
+  keeps its own VTEP (Loopback1, roots its PIM-SSM tree), the pair shares Loopback2 from the new
+  `pools.mlag_vtep` as `vxlan mlag source-interface`, and routes from the MLAG peer get origin
+  incomplete so the spines reach each leaf's VTEP directly. MLAG without multicast is unchanged.
+- New example `evpnmcastmix`: receiver on an MLAG pair, source on an EVPN Ethernet Segment.
+
 ## 0.22.0
 - Layer 2 EVPN multicast: `multicast.l2` on an EVPN-VXLAN fabric. PIM sparse mode on every fabric
   link with `router multicast` (PIM-SSM underlay trees), and on each VTEP a per-VLAN underlay SSM
