@@ -5,6 +5,7 @@
   <a href="#h-multihoming">Multihomed hosts</a>
   <a href="#h-mlag">MLAG leaf pairs</a>
   <a href="#h-mcast">Layer 2 EVPN multicast</a>
+  <a href="#h-oism">Layer 3 EVPN multicast (OISM)</a>
   <a href="#h-branch">Branch site</a>
   <a href="#h-campus">Campus</a>
   <a href="#h-hosts">Hosts and attachments</a>
@@ -43,7 +44,7 @@ for each kind, which you then change.</p>
 <table class="help-table">
 <thead><tr><th>You are building</th><th>Section</th><th>Starting point</th></tr></thead>
 <tbody>
-<tr><td>Spine and leaf fabric, routed or EVPN-VXLAN, with single or multihomed hosts</td><td><code>pools</code> (+ <code>overlay</code>, <code>tenants</code>)</td><td>phase0, evpn1, evpnmh, evpnmlag, evpnmix, evpnmcast, evpnmcastmix</td></tr>
+<tr><td>Spine and leaf fabric, routed or EVPN-VXLAN, with single or multihomed hosts</td><td><code>pools</code> (+ <code>overlay</code>, <code>tenants</code>)</td><td>phase0, evpn1, evpnmh, evpnmlag, evpnmix, evpnmcast, evpnmcastmix, evpnoism</td></tr>
 <tr><td>Medium branch: two WAN routers as gateways, access switches, VLANs in VRFs</td><td><code>branch</code></td><td>branch-ieork01</td></tr>
 <tr><td>Single-building campus: collapsed core, MPLS WAN, local or backhauled internet</td><td><code>campus</code></td><td>campus-iedub01</td></tr>
 <tr><td>Just the devices, configured by hand or with Ansible</td><td>No intent needed: deploy with <b>Configuration: None</b> on the Lab tab</td><td>any</td></tr>
@@ -177,6 +178,45 @@ on the source.</p>
   l2:
     underlay_pool: 232.1.1.0/24
     querier_pool: 10.255.10.0/27</pre>
+</section>
+
+<section id="h-oism">
+<h3>Layer 3 EVPN multicast (OISM)</h3>
+<p>For multicast between subnets of a VRF (RFC 9625), add <code>multicast.irb</code> and give each
+VRF that should route multicast a <code>multicast</code> block. netlab generates, on every VTEP:</p>
+<ul>
+<li><code>evpn multicast</code> under the VRF in BGP: EOS creates the VRF's Supplementary
+Broadcast Domain (SBD), reusing the VRF's L3 VNI, RD and RT, and receiver interest is advertised
+as SMET routes in the SBD;</li>
+<li><code>vxlan vrf NAME multicast group G</code>: one underlay SSM group for the VRF;</li>
+<li><code>router multicast</code> with routing in the VRF, and on every SVI of the VRF
+<code>ip igmp</code> and <code>pim ipv4 local-interface</code> pointing at a loopback in the VRF
+(the SVIs use the anycast virtual address, so PIM and IGMP need an address of their own);</li>
+<li>on MLAG pairs, also <code>pim ipv4 sparse-mode</code> on the SVIs, so only one peer routes
+into a VLAN, and the per-leaf VTEP and shared Loopback2 described above.</li>
+</ul>
+<table class="help-table">
+<thead><tr><th>Field</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>multicast.irb.underlay_pool</code></td><td>232.1.0.0/24</td><td>Group of the n-th multicast VRF at host offset n</td></tr>
+<tr><td><code>multicast.loopback_pool</code> on a tenant</td><td>required</td><td>Loopback100, 101… per VTEP in the VRF, same host offset as Loopback0</td></tr>
+<tr><td><code>multicast.underlay_group</code> on a tenant</td><td>from the pool</td><td>Pick the VRF's group yourself</td></tr>
+</tbody>
+</table>
+<p>Layer 2 and Layer 3 can run together: a VLAN group from <code>multicast.l2</code> takes
+precedence over its VRF's group, as in EOS. Hosts get a route for 224.0.0.0/4 out of their fabric
+interface. Example: <b>evpnoism</b>, the OISM lab of the Layer 3 EVPN multicast article (receiver
+in VLAN 10, source 10.10.11.100 in VLAN 11, VRF10 on 232.1.1.1). Test with <code>iperf -s -u -U
+-B 225.1.1.1 -i 1</code> on the receiver and <code>iperf -c 225.1.1.1 -u -T 5 -b 50K</code> on the
+source.</p>
+<pre class="help-code">multicast:
+  irb: {}
+tenants:
+  - name: VRF10
+    l3vni: 10
+    multicast:
+      underlay_group: 232.1.1.1
+      loopback_pool: 10.255.10.0/27</pre>
 </section>
 
 <section id="h-branch">
@@ -319,8 +359,7 @@ duplicate addresses, BGP sessions that do not match on both sides.</li>
 
 <section id="h-later">
 <h3>Coming later</h3>
-<p>Planned intents, not yet supported: Layer 3 EVPN multicast (OISM), PIM EVPN
-Gateways (PEG) to an external PIM domain, MPLS L3VPN on Cisco XRd with IS-IS or OSPF, and
+<p>Planned intents, not yet supported: PIM EVPN Gateways (PEG) to an external PIM domain, MPLS L3VPN on Cisco XRd with IS-IS or OSPF, and
 multi data center with EVPN gateways.</p>
 </section>
 

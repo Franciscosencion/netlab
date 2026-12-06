@@ -31,6 +31,7 @@ class Interface(BaseModel):
     vlan: int | None = None
     description: str | None = None
     channel_group: int | None = None  # member of Port-Channel <n>
+    vrf: str | None = None  # loopbacks in a tenant VRF
     peer: str | None = None  # "node:iface" at the far end
 
 
@@ -70,6 +71,8 @@ class Vlan(BaseModel):
 class Vrf(BaseModel):
     name: str
     l3vni: int
+    mcast_group: str | None = None  # OISM: underlay SSM group of the VRF (vxlan vrf ... multicast group)
+    mcast_loopback: str | None = None  # OISM: pim/igmp local-interface of the VRF's SVIs
 
 
 class BgpNeighbor(BaseModel):
@@ -112,6 +115,7 @@ class HostModel(BaseModel):
     gateway: str
     routes: list[IPv4Network]
     members: list[str] = []  # bond0 member links (LACP)
+    multicast: bool = False  # route 224.0.0.0/4 out of the fabric interface (sends and IGMP joins)
 
 
 def es_identity(lag_id: int) -> dict:
@@ -307,7 +311,7 @@ def allocate(design: Design, intent: FabricIntent) -> Allocations:
                 raise EngineError(f"vtep pool {pools.vtep} too small")
             alloc.vteps[node] = IPv4Interface(f"{vt_hosts[i]}/32")
     pairs = ctx.mlag_pairs()
-    if pairs and intent.spec.multicast.l2:
+    if pairs and (intent.spec.multicast.l2 or intent.spec.multicast.irb):
         # EVPN multicast on MLAG: each leaf keeps its own Loopback1 (it roots its own PIM-SSM tree
         # and decides which underlay groups it joins); the pair shares Loopback2 for unicast.
         if pools.mlag_vtep is None:
@@ -401,6 +405,16 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
             ifaces[node].append(Interface(name="Loopback2", clab_name="lo2", ip=mv, kind="loopback",
                                           description="MLAG shared VTEP"))
             advertise[node].append(mv.network)
+        if ctx.is_vtep(node):
+            off = int(lo.ip) - int(spec.pools.loopback.network_address)
+            for k, t in enumerate(t for t in spec.tenants if t.multicast):
+                pool = t.multicast.loopback_pool
+                a = pool.network_address + off
+                if a not in pool or a in (pool.network_address, pool.broadcast_address):
+                    raise EngineError(f"tenant {t.name}: multicast.loopback_pool {pool} too small for {node} (host offset {off})")
+                ifaces[node].append(Interface(name=f"Loopback{100 + k}", clab_name=f"lo{100 + k}", vrf=t.name,
+                                              ip=IPv4Interface(f"{a}/32"), kind="loopback",
+                                              description=f"{t.name} multicast (PIM and IGMP source)"))
         l2m = spec.multicast.l2
         if l2m and l2m.querier_pool and ctx.is_vtep(node):
             off = int(lo.ip) - int(spec.pools.loopback.network_address)
@@ -603,6 +617,10 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
             ip=att.ip,
             gateway=str(net.gateway),
             routes=routes,
+            multicast=ctx.evpn and bool(
+                spec.multicast.l2
+                or (spec.multicast.irb and any(t.multicast for t in spec.tenants if t.name == net.tenant))
+            ),
         )
 
     # tenant constructs, identical on every VTEP
@@ -618,10 +636,24 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
         key=lambda v: v.vlan,
     )
     vrfs = sorted((Vrf(name=t.name, l3vni=t.l3vni) for t in spec.tenants), key=lambda v: v.name)
+    seen: dict[str, str] = {}
+    irb = spec.multicast.irb
+    if irb:
+        by_name = {v.name: v for v in vrfs}
+        for k, t in enumerate(t for t in spec.tenants if t.multicast):
+            g = t.multicast.underlay_group or (irb.underlay_pool.network_address + k + 1)
+            if t.multicast.underlay_group is None and g not in irb.underlay_pool:
+                raise EngineError(f"multicast.irb.underlay_pool {irb.underlay_pool} too small for VRF {t.name}")
+            if not IPv4Network("232.0.0.0/8").supernet_of(IPv4Network(f"{g}/32")):
+                raise EngineError(f"VRF {t.name}: underlay_group {g} is outside the SSM range 232.0.0.0/8")
+            if str(g) in seen:
+                raise EngineError(f"{seen[str(g)]} and VRF {t.name} share underlay group {g}")
+            seen[str(g)] = f"VRF {t.name}"
+            by_name[t.name].mcast_group = str(g)
+            by_name[t.name].mcast_loopback = f"Loopback{100 + k}"
     l2m = spec.multicast.l2
     if l2m:
         by_vlan = {n.vlan: n for t in spec.tenants for n in t.networks}
-        seen: dict[str, int] = {}
         for v in vlans:
             g = by_vlan[v.vlan].underlay_group or (l2m.underlay_pool.network_address + v.vlan)
             if by_vlan[v.vlan].underlay_group is None and g not in l2m.underlay_pool:
@@ -630,8 +662,8 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
             if not IPv4Network("232.0.0.0/8").supernet_of(IPv4Network(f"{g}/32")):
                 raise EngineError(f"VLAN {v.vlan}: underlay_group {g} is outside the SSM range 232.0.0.0/8")
             if str(g) in seen:
-                raise EngineError(f"VLANs {seen[str(g)]} and {v.vlan} share underlay group {g}")
-            seen[str(g)] = v.vlan
+                raise EngineError(f"{seen[str(g)]} and VLAN {v.vlan} share underlay group {g}")
+            seen[str(g)] = f"VLAN {v.vlan}"
             v.mcast_group = str(g)
 
     def ip_key(n: BgpNeighbor):
@@ -667,7 +699,7 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
             anycast_mac=spec.overlay.anycast_mac if is_vtep else None,
             port_channels=sorted(port_channels[node], key=lambda p: p.id),
             mlag=mlag.get(node),
-            multicast=l2m is not None,
+            multicast=bool(l2m or irb),
             igmp_querier=(
                 next((str(i.ip.ip) for i in ifaces[node] if i.name == "Loopback10"), str(alloc.loopbacks[node].ip))
                 if l2m and is_vtep else None

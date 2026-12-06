@@ -77,6 +77,9 @@ router bgp {{ dev.asn }}
    !
    vrf {{ t.name }}
       rd {{ dev.router_id }}:{{ t.l3vni }}
+{% if t.mcast_group %}
+      evpn multicast
+{% endif %}
       route-target import evpn {{ t.l3vni }}:{{ t.l3vni }}
       route-target export evpn {{ t.l3vni }}:{{ t.l3vni }}
       redistribute connected

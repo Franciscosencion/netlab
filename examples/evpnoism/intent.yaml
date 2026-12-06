@@ -1,0 +1,34 @@
+apiVersion: netlab.io/v1
+kind: FabricIntent
+metadata:
+  name: evpnoism
+spec:
+  design: evpnoism
+  pools:
+    loopback: 10.255.0.0/27     # Loopback0: router ID, EVPN peering (spines .1 .2, VTEPs .3-.6)
+    vtep: 10.255.1.0/27         # Loopback1: VXLAN tunnel source
+    p2p: 10.255.255.0/26
+    asn:
+      spine: 65100
+      leaf: 65101-65104
+  underlay:
+    protocol: ebgp
+  overlay:
+    type: evpn-vxlan
+    vtep_roles: [leaf]
+    route_server_roles: [spine]
+    anycast_mac: "00:1c:73:00:00:99"
+  multicast:
+    irb: {}                     # OISM for the tenants below that set multicast
+  tenants:
+    - name: VRF10
+      l3vni: 10                 # the SBD reuses the L3 VNI, RD and RT of the IP-VRF
+      multicast:
+        underlay_group: 232.1.1.1     # one underlay SSM group for the whole VRF
+        loopback_pool: 10.255.10.0/27 # Loopback100 in VRF10: PIM and IGMP source of the SVIs
+      networks:
+        - {name: vlan10, vlan: 10, l2vni: 10010, prefix: 10.10.10.0/24, gateway: 10.10.10.1}
+        - {name: vlan11, vlan: 11, l2vni: 10011, prefix: 10.10.11.0/24, gateway: 10.10.11.1}
+  attachments:
+    - {host: receiver, network: VRF10/vlan10, ip: 10.10.10.50/24, lag_id: 10}
+    - {host: source, network: VRF10/vlan11, ip: 10.10.11.100/24, lag_id: 20}

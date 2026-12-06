@@ -11,6 +11,9 @@ interface {{ i.name }}
 {% if i.kind != "loopback" %}
    no switchport
 {% endif %}
+{% if i.vrf %}
+   vrf {{ i.vrf }}
+{% endif %}
 {% if i.mtu %}
    mtu {{ i.mtu }}
 {% endif %}
@@ -53,9 +56,17 @@ interface Vlan4093
 !
 {% endif %}
 {% for v in dev.vlans %}
+{% set vr = dev.vrfs | selectattr("name", "equalto", v.vrf) | first %}
 interface Vlan{{ v.vlan }}
    vrf {{ v.vrf }}
    ip address virtual {{ v.gateway }}
+{% if vr.mcast_group %}
+   ip igmp
+{% if dev.mlag %}
+   pim ipv4 sparse-mode
+{% endif %}
+   pim ipv4 local-interface {{ vr.mcast_loopback }}
+{% endif %}
 !
 {% endfor %}
 {% if dev.vtep %}
@@ -73,6 +84,9 @@ interface Vxlan1
 {% endfor %}
 {% for t in dev.vrfs %}
    vxlan vrf {{ t.name }} vni {{ t.l3vni }}
+{% endfor %}
+{% for t in dev.vrfs if t.mcast_group %}
+   vxlan vrf {{ t.name }} multicast group {{ t.mcast_group }}
 {% endfor %}
 {% for v in dev.vlans if v.mcast_group %}
    vxlan vlan {{ v.vlan }} multicast group {{ v.mcast_group }}

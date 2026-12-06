@@ -58,6 +58,8 @@ def host_exec(result: Result, host: str) -> list[str]:
         cmds.append(f"ip link set {h.iface} up")
     cmds.append(f"ip addr add {h.ip} dev {h.iface}")
     cmds += [f"ip route add {r} via {h.gateway}" for r in h.routes]
+    if h.multicast:
+        cmds.append(f"ip route add 224.0.0.0/4 dev {h.iface}")
     return cmds
 
 

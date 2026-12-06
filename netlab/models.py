@@ -192,10 +192,19 @@ class TenantNetwork(Strict):
         return self
 
 
+class TenantMulticast(Strict):
+    """Layer 3 EVPN multicast (OISM, RFC 9625) in this VRF; needs multicast.irb."""
+    # Loopback per VTEP in this VRF (same host offset as Loopback0): the PIM and IGMP address of the
+    # SVIs, which use a virtual (anycast) address (pim ipv4 local-interface).
+    loopback_pool: IPv4Network
+    underlay_group: IPv4Address | None = None  # default: multicast.irb.underlay_pool, offset = VRF order
+
+
 class Tenant(Strict):
     name: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
     l3vni: int = Field(ge=1, le=16777215)
     networks: list[TenantNetwork]
+    multicast: TenantMulticast | None = None
 
 
 class L2Multicast(Strict):
@@ -214,8 +223,22 @@ class L2Multicast(Strict):
         return self
 
 
+class IrbMulticast(Strict):
+    """Layer 3 EVPN multicast (OISM, RFC 9625) for the tenants that set `multicast`: evpn multicast
+    under the VRF (an SBD per VRF, SMET routes in the SBD), one underlay SSM group per VRF,
+    multicast routing in the VRF, ip igmp and pim local-interface on its SVIs."""
+    underlay_pool: IPv4Network = IPv4Network("232.1.0.0/24")  # n-th multicast VRF -> host offset n
+
+    @model_validator(mode="after")
+    def _ssm(self):
+        if not self.underlay_pool.subnet_of(IPv4Network("232.0.0.0/8")):
+            raise ValueError("multicast.irb.underlay_pool must be inside the SSM range 232.0.0.0/8")
+        return self
+
+
 class Multicast(Strict):
-    l2: L2Multicast | None = None  # Layer 2 EVPN multicast; Layer 3 (OISM) and PEG come later
+    l2: L2Multicast | None = None  # Layer 2 EVPN multicast (per-VLAN groups, redistribute igmp)
+    irb: IrbMulticast | None = None  # Layer 3 EVPN multicast, OISM; PEG comes later
 
 
 class Attachment(Strict):
@@ -447,6 +470,13 @@ class FabricIntent(Strict):
             raise ValueError("tenants need overlay type evpn-vxlan")
         if spec.multicast.l2 and spec.overlay.type != "evpn-vxlan":
             raise ValueError("multicast.l2 needs overlay type evpn-vxlan")
+        if spec.multicast.irb and spec.overlay.type != "evpn-vxlan":
+            raise ValueError("multicast.irb needs overlay type evpn-vxlan")
+        mt = [t.name for t in spec.tenants if t.multicast]
+        if mt and not spec.multicast.irb:
+            raise ValueError(f"tenant {mt[0]} sets multicast: add multicast.irb to the intent")
+        if spec.multicast.irb and not mt:
+            raise ValueError("multicast.irb: no tenant sets multicast (loopback_pool)")
         if spec.overlay.type == "evpn-vxlan":
             if spec.networks:
                 raise ValueError("with evpn-vxlan, put networks inside tenants")

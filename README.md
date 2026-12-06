@@ -66,7 +66,8 @@ examples/          phase0 (routed), evpn1 (EVPN-VXLAN), evpnmh (EVPN multihoming
                    evpnmlag (EVPN-VXLAN with MLAG leaf pairs),
                    evpnmix (MLAG and EVPN multihoming in one fabric),
                    evpnmcast (Layer 2 EVPN multicast),
-                   evpnmcastmix (multicast on an MLAG pair and an Ethernet Segment)
+                   evpnmcastmix (multicast on an MLAG pair and an Ethernet Segment),
+                   evpnoism (Layer 3 EVPN multicast, OISM)
 labs/reference/    hand-written reference labs and their check scripts
 scripts/           install-tools.sh, c9s-cluster.sh, lab-check.sh
 tests/             pytest suite, golden configs, browser checks (tests/ui)

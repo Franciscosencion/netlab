@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.24.0
+- Layer 3 EVPN multicast (OISM, RFC 9625): `multicast.irb` and a `multicast` block per tenant.
+  Every VTEP gets `evpn multicast` under the VRF (SBD), a per-VRF underlay SSM group, multicast
+  routing in the VRF, and `ip igmp` with `pim ipv4 local-interface` on the VRF's SVIs (a loopback
+  in the VRF from the tenant's `loopback_pool`). MLAG pairs add PIM sparse mode on the SVIs and
+  use the per-leaf VTEP and shared Loopback2 from 0.23.0.
+- Hosts on multicast networks route 224.0.0.0/4 out of their fabric interface.
+- New example `evpnoism`: the OISM lab of the Layer 3 EVPN multicast article.
+
 ## 0.23.0
 - Layer 2 EVPN multicast on MLAG leaf pairs, after Arista's Multicast EVPN MLAG design: each leaf
   keeps its own VTEP (Loopback1, roots its PIM-SSM tree), the pair shares Loopback2 from the new

@@ -367,6 +367,37 @@ spines reach each leaf's own VTEP over its own uplinks. MLAG syncs IGMP state, b
 SMET routes, and the pair splits the underlay groups so a host gets one copy. MLAG pairs without
 multicast keep one shared Loopback1, as before.
 
+### Layer 3 EVPN multicast (OISM)
+
+`multicast.irb` plus a `multicast` block on each VRF that routes multicast (RFC 9625). Example:
+`examples/evpnoism`, the OISM lab of the Layer 3 EVPN multicast article.
+
+```yaml
+multicast:
+  irb:
+    underlay_pool: 232.1.0.0/24        # default; n-th multicast VRF -> host offset n
+tenants:
+  - name: VRF10
+    l3vni: 10
+    multicast:
+      underlay_group: 232.1.1.1        # optional, else from the pool
+      loopback_pool: 10.255.10.0/27    # Loopback100 (101, ...) per VTEP in the VRF
+```
+
+| Generated on every VTEP | Why |
+| --- | --- |
+| `evpn multicast` under `router bgp` / `vrf` | creates the SBD (reusing the VRF's L3 VNI, RD and RT); SMET routes go in the SBD |
+| `vxlan vrf NAME multicast group G` | one underlay SSM group per VRF |
+| `router multicast` / `vrf NAME` / `ipv4` / `routing` | multicast routing in the VRF |
+| `ip igmp`, `pim ipv4 local-interface LoopbackN` on each SVI of the VRF | the SVIs use the anycast virtual address, so IGMP and PIM use the VRF loopback |
+| `pim ipv4 sparse-mode` on the SVIs, MLAG pairs only | one peer routes into each VLAN (Arista Multicast EVPN MLAG) |
+
+No `software-forwarding sfe`: SFE is the default from EOS 4.35.2F (older images need it under
+`router multicast`). A VLAN group from `multicast.l2` takes precedence over its VRF's group. Hosts
+on multicast networks get `ip route add 224.0.0.0/4 dev <bond0|eth1>`. Rejected: a tenant
+`multicast` without `multicast.irb`, `multicast.irb` with no tenant using it, a group outside
+232.0.0.0/8, a VRF and a VLAN on the same group.
+
 ## Allocation rules
 
 All allocation is deterministic: the same files always give the same addresses.

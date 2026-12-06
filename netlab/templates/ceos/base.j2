@@ -48,6 +48,12 @@ ip virtual-router mac-address {{ dev.anycast_mac }}
 router multicast
    ipv4
       routing
+{% for t in dev.vrfs if t.mcast_group %}
+   !
+   vrf {{ t.name }}
+      ipv4
+         routing
+{% endfor %}
 !
 {% endif %}
 {% if dev.igmp_querier %}
