@@ -334,6 +334,31 @@ two, a host on an MLAG leaf dual-homed anywhere but its pair, a `p2p` pool with 
 peerings. Two unmarked leaves cabled together keep an ordinary routed fabric link. In the lab,
 MLAG leaves get the `netlab-mlag-replies` event handler (TROUBLESHOOTING.md).
 
+### Layer 2 EVPN multicast
+
+`multicast.l2` on an EVPN-VXLAN fabric turns on selective Layer 2 multicast (RFC 9251, RFC 9572).
+Example: `examples/evpnmcast`, the lab of the Layer 2 EVPN multicast article (two spines, four
+VTEPs, two all-active Ethernet Segments, VLAN 10 / VNI 10010, underlay group 232.1.1.10).
+
+```yaml
+multicast:
+  l2:
+    underlay_pool: 232.1.1.0/24     # default; VLAN n -> host offset n (VLAN 10 -> 232.1.1.10)
+    querier_pool: 10.255.10.0/27    # optional; Loopback10 per VTEP as the IGMP querier address
+```
+
+| Generated | Where |
+| --- | --- |
+| `router multicast` / `ipv4` / `routing` | every switch |
+| `pim ipv4 sparse-mode` | every fabric link (PIM-SSM trees, no RP: 232.0.0.0/8 is SSM) |
+| `vxlan vlan N multicast group G` | every VTEP, per VLAN |
+| `redistribute igmp` under `router bgp` / `vlan N` | every VTEP (SMET, Join-Sync, Leave-Sync, S-PMSI) |
+| `ip igmp snooping vlan N querier` and `querier address` | every VTEP: Loopback10, or Loopback0 without `querier_pool` |
+
+A network can set `underlay_group` to choose its group. Rejected: a pool outside 232.0.0.0/8, a
+pool with no host offset for a VLAN, two VLANs on one group, `multicast.l2` without
+`evpn-vxlan`, and MLAG leaf pairs (not supported with multicast yet).
+
 ## Allocation rules
 
 All allocation is deterministic: the same files always give the same addresses.

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.22.0
+- Layer 2 EVPN multicast: `multicast.l2` on an EVPN-VXLAN fabric. PIM sparse mode on every fabric
+  link with `router multicast` (PIM-SSM underlay trees), and on each VTEP a per-VLAN underlay SSM
+  group (`vxlan vlan N multicast group`), `redistribute igmp` (SMET, Join-Sync, Leave-Sync,
+  S-PMSI) and an IGMP snooping querier on Loopback10 or Loopback0.
+- New example `evpnmcast`: the lab of the Layer 2 EVPN multicast article (ASNs, loopbacks, VTEP
+  and querier addresses, VLAN 10 / VNI 10010, VRF10 / VNI 10, group 232.1.1.10).
+- Not yet with MLAG leaf pairs. Intent guide and user guide cover it.
+
 ## 0.21.0
 - MLAG is chosen per leaf pair in the design: an **MLAG leaf** checkbox on the Design tab
   (`mlag: true` on the node). Two ticked leaves cabled to each other form a pair; unticked leaves

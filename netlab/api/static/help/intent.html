@@ -4,6 +4,7 @@
   <a href="#h-fabric">Data center fabric</a>
   <a href="#h-multihoming">Multihomed hosts</a>
   <a href="#h-mlag">MLAG leaf pairs</a>
+  <a href="#h-mcast">Layer 2 EVPN multicast</a>
   <a href="#h-branch">Branch site</a>
   <a href="#h-campus">Campus</a>
   <a href="#h-hosts">Hosts and attachments</a>
@@ -42,7 +43,7 @@ for each kind, which you then change.</p>
 <table class="help-table">
 <thead><tr><th>You are building</th><th>Section</th><th>Starting point</th></tr></thead>
 <tbody>
-<tr><td>Spine and leaf fabric, routed or EVPN-VXLAN, with single or multihomed hosts</td><td><code>pools</code> (+ <code>overlay</code>, <code>tenants</code>)</td><td>phase0, evpn1, evpnmh, evpnmlag, evpnmix</td></tr>
+<tr><td>Spine and leaf fabric, routed or EVPN-VXLAN, with single or multihomed hosts</td><td><code>pools</code> (+ <code>overlay</code>, <code>tenants</code>)</td><td>phase0, evpn1, evpnmh, evpnmlag, evpnmix, evpnmcast</td></tr>
 <tr><td>Medium branch: two WAN routers as gateways, access switches, VLANs in VRFs</td><td><code>branch</code></td><td>branch-ieork01</td></tr>
 <tr><td>Single-building campus: collapsed core, MPLS WAN, local or backhauled internet</td><td><code>campus</code></td><td>campus-iedub01</td></tr>
 <tr><td>Just the devices, configured by hand or with Ansible</td><td>No intent needed: deploy with <b>Configuration: None</b> on the Lab tab</td><td>any</td></tr>
@@ -139,6 +140,37 @@ nodes:
   iedub02-lf02: {platform: ceos, role: leaf, mlag: true}
 links:
   - [iedub02-lf01:eth7, iedub02-lf02:eth7]   # peer-link</pre>
+</section>
+
+<section id="h-mcast">
+<h3>Layer 2 EVPN multicast</h3>
+<p>Add <code>multicast.l2</code> to an EVPN-VXLAN fabric intent to deliver multicast within a VLAN
+selectively (RFC 9251, RFC 9572). netlab generates:</p>
+<ul>
+<li>on every switch, <code>router multicast</code> with IPv4 routing and PIM sparse mode on every
+fabric link: the underlay carries PIM-SSM trees rooted at each VTEP, with no RP;</li>
+<li>on every VTEP, per VLAN: <code>vxlan vlan N multicast group G</code>, <code>redistribute
+igmp</code> under the VLAN in BGP (SMET, Join-Sync and Leave-Sync routes, and a wildcard S-PMSI
+route), and an IGMP snooping querier.</li>
+</ul>
+<table class="help-table">
+<thead><tr><th>Field</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>multicast.l2.underlay_pool</code></td><td>232.1.1.0/24</td><td>Underlay SSM group per VLAN at host offset VLAN id: VLAN 10 uses 232.1.1.10. Must be inside 232.0.0.0/8</td></tr>
+<tr><td><code>multicast.l2.querier_pool</code></td><td>none</td><td>Loopback10 per VTEP (same host offset as Loopback0), used as the querier address. Without it the querier uses Loopback0</td></tr>
+<tr><td><code>underlay_group</code> on a network</td><td>from the pool</td><td>Pick the VLAN's underlay group yourself. Two VLANs cannot share one</td></tr>
+</tbody>
+</table>
+<p>Dual-homed hosts use EVPN multihoming, so Join-Sync and Leave-Sync keep both leaves of an
+Ethernet Segment in step; MLAG leaf pairs are not supported with multicast yet. Example:
+<b>evpnmcast</b>, the lab of the Layer 2 EVPN multicast article. To test, install iperf on the
+hosts (<code>apk add iperf</code>, they have internet access), join with <code>iperf -s -u -U -B
+239.1.1.1 -i 1</code> on the receiver and send with <code>iperf -c 239.1.1.1 -u -T 5 -b 50K</code>
+on the source.</p>
+<pre class="help-code">multicast:
+  l2:
+    underlay_pool: 232.1.1.0/24
+    querier_pool: 10.255.10.0/27</pre>
 </section>
 
 <section id="h-branch">
@@ -281,8 +313,8 @@ duplicate addresses, BGP sessions that do not match on both sides.</li>
 
 <section id="h-later">
 <h3>Coming later</h3>
-<p>Planned intents, not yet supported: Layer 2 EVPN multicast, Layer 3 EVPN
-multicast (OISM), PEG to an external PIM domain, MPLS L3VPN on Cisco XRd with IS-IS or OSPF, and
+<p>Planned intents, not yet supported: Layer 3 EVPN multicast (OISM), PIM EVPN
+Gateways (PEG) to an external PIM domain, MPLS L3VPN on Cisco XRd with IS-IS or OSPF, and
 multi data center with EVPN gateways.</p>
 </section>
 

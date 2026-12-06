@@ -178,6 +178,9 @@ class TenantNetwork(Strict):
     l2vni: int = Field(ge=1, le=16777215)
     prefix: IPv4Network
     gateway: IPv4Address
+    # Layer 2 EVPN multicast: the underlay SSM group for this VLAN (default: multicast.underlay_pool
+    # host offset = VLAN id, so VLAN 10 -> 232.1.1.10)
+    underlay_group: IPv4Address | None = None
 
     @model_validator(mode="after")
     def _gw(self):
@@ -190,6 +193,26 @@ class Tenant(Strict):
     name: str = Field(pattern=r"^[A-Za-z][A-Za-z0-9_-]{0,31}$")
     l3vni: int = Field(ge=1, le=16777215)
     networks: list[TenantNetwork]
+
+
+class L2Multicast(Strict):
+    """Layer 2 EVPN multicast (RFC 9251, RFC 9572): IGMP snooping on the VTEPs, SMET and
+    Join/Leave-Sync routes (redistribute igmp), and a wildcard S-PMSI per VLAN over a PIM-SSM tree
+    in the underlay (PIM sparse mode on every fabric link)."""
+    underlay_pool: IPv4Network = IPv4Network("232.1.1.0/24")  # VLAN n -> host offset n
+    # Loopback10 per VTEP, used as the IGMP snooping querier address (same host offset as Loopback0).
+    # Leave it out and each VTEP queries from its Loopback0 address.
+    querier_pool: IPv4Network | None = None
+
+    @model_validator(mode="after")
+    def _ssm(self):
+        if not self.underlay_pool.subnet_of(IPv4Network("232.0.0.0/8")):
+            raise ValueError("multicast.underlay_pool must be inside the SSM range 232.0.0.0/8")
+        return self
+
+
+class Multicast(Strict):
+    l2: L2Multicast | None = None  # Layer 2 EVPN multicast; Layer 3 (OISM) and PEG come later
 
 
 class Attachment(Strict):
@@ -360,6 +383,7 @@ class IntentSpec(Strict):
     networks: list[Network] = []  # overlay none: routed host ports
     tenants: list[Tenant] = []  # overlay evpn-vxlan: VRFs with VLAN/VNI networks
     attachments: list[Attachment] = []  # network = "<name>" or "<tenant>/<name>"
+    multicast: Multicast = Multicast()
 
     def network_index(self) -> dict[str, "NetRef"]:
         out: dict[str, NetRef] = {}
@@ -418,6 +442,8 @@ class FabricIntent(Strict):
             raise ValueError("network names must be unique")
         if spec.overlay.type == "none" and spec.tenants:
             raise ValueError("tenants need overlay type evpn-vxlan")
+        if spec.multicast.l2 and spec.overlay.type != "evpn-vxlan":
+            raise ValueError("multicast.l2 needs overlay type evpn-vxlan")
         if spec.overlay.type == "evpn-vxlan":
             if spec.networks:
                 raise ValueError("with evpn-vxlan, put networks inside tenants")

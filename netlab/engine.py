@@ -64,6 +64,7 @@ class Vlan(BaseModel):
     l2vni: int
     vrf: str
     gateway: IPv4Interface  # anycast gateway, same on every VTEP
+    mcast_group: str | None = None  # Layer 2 EVPN multicast: underlay SSM group
 
 
 class Vrf(BaseModel):
@@ -97,6 +98,8 @@ class SwitchModel(BaseModel):
     anycast_mac: str | None = None
     port_channels: list[PortChannel] = []
     mlag: MlagPeering | None = None
+    multicast: bool = False  # PIM sparse mode on the fabric links (Layer 2 EVPN multicast)
+    igmp_querier: str | None = None  # IGMP snooping querier address on a VTEP
     internet: bool = False
     mgmt_gateway: str = "172.20.20.1"
 
@@ -377,6 +380,14 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
                 )
             )
             advertise[node].append(vt.network)
+        l2m = spec.multicast.l2
+        if l2m and l2m.querier_pool and ctx.is_vtep(node):
+            off = int(lo.ip) - int(spec.pools.loopback.network_address)
+            q = l2m.querier_pool.network_address + off
+            if q not in l2m.querier_pool or q in (l2m.querier_pool.network_address, l2m.querier_pool.broadcast_address):
+                raise EngineError(f"multicast.l2.querier_pool {l2m.querier_pool} too small for {node} (host offset {off})")
+            ifaces[node].append(Interface(name="Loopback10", clab_name="lo10", ip=IPv4Interface(f"{q}/32"),
+                                          kind="loopback", description="IGMP snooping querier"))
 
     # fabric links: addresses + eBGP underlay sessions both ways
     for upper, lower, link in ctx.fabric_links():
@@ -586,6 +597,24 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
         key=lambda v: v.vlan,
     )
     vrfs = sorted((Vrf(name=t.name, l3vni=t.l3vni) for t in spec.tenants), key=lambda v: v.name)
+    l2m = spec.multicast.l2
+    if l2m:
+        if ctx.mlag_pairs():
+            raise EngineError("multicast.l2 with MLAG leaf pairs is not supported yet: "
+                              "use EVPN multihoming for dual-homed hosts")
+        by_vlan = {n.vlan: n for t in spec.tenants for n in t.networks}
+        seen: dict[str, int] = {}
+        for v in vlans:
+            g = by_vlan[v.vlan].underlay_group or (l2m.underlay_pool.network_address + v.vlan)
+            if by_vlan[v.vlan].underlay_group is None and g not in l2m.underlay_pool:
+                raise EngineError(f"multicast.l2.underlay_pool {l2m.underlay_pool} has no host offset "
+                                  f"{v.vlan} for VLAN {v.vlan}: use a larger pool or set underlay_group")
+            if not IPv4Network("232.0.0.0/8").supernet_of(IPv4Network(f"{g}/32")):
+                raise EngineError(f"VLAN {v.vlan}: underlay_group {g} is outside the SSM range 232.0.0.0/8")
+            if str(g) in seen:
+                raise EngineError(f"VLANs {seen[str(g)]} and {v.vlan} share underlay group {g}")
+            seen[str(g)] = v.vlan
+            v.mcast_group = str(g)
 
     def ip_key(n: BgpNeighbor):
         return tuple(map(int, n.ip.split(".")))
@@ -619,6 +648,11 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
             anycast_mac=spec.overlay.anycast_mac if is_vtep else None,
             port_channels=sorted(port_channels[node], key=lambda p: p.id),
             mlag=mlag.get(node),
+            multicast=l2m is not None,
+            igmp_querier=(
+                next((str(i.ip.ip) for i in ifaces[node] if i.name == "Loopback10"), str(alloc.loopbacks[node].ip))
+                if l2m and is_vtep else None
+            ),
             internet=design.nodes[node].internet,
             mgmt_gateway=str(design.mgmt_gateway),
         )

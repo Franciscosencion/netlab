@@ -47,6 +47,9 @@ router bgp {{ dev.asn }}
       rd {{ dev.router_id }}:{{ v.l2vni }}
       route-target both {{ v.l2vni }}:{{ v.l2vni }}
       redistribute learned
+{% if v.mcast_group %}
+      redistribute igmp
+{% endif %}
    !
 {% endfor %}
    address-family evpn

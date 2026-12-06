@@ -44,3 +44,16 @@ ip routing vrf {{ t.name }}
 ip virtual-router mac-address {{ dev.anycast_mac }}
 !
 {% endif %}
+{% if dev.multicast %}
+router multicast
+   ipv4
+      routing
+!
+{% endif %}
+{% if dev.igmp_querier %}
+{% for v in dev.vlans if v.mcast_group %}
+ip igmp snooping vlan {{ v.vlan }} querier
+ip igmp snooping vlan {{ v.vlan }} querier address {{ dev.igmp_querier }}
+{% endfor %}
+!
+{% endif %}

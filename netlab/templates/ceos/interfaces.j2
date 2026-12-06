@@ -15,6 +15,9 @@ interface {{ i.name }}
    mtu {{ i.mtu }}
 {% endif %}
    ip address {{ i.ip }}
+{% if dev.multicast and i.kind == "fabric" %}
+   pim ipv4 sparse-mode
+{% endif %}
 {% endif %}
 !
 {% endfor %}
@@ -67,6 +70,9 @@ interface Vxlan1
 {% endfor %}
 {% for t in dev.vrfs %}
    vxlan vrf {{ t.name }} vni {{ t.l3vni }}
+{% endfor %}
+{% for v in dev.vlans if v.mcast_group %}
+   vxlan vlan {{ v.vlan }} multicast group {{ v.mcast_group }}
 {% endfor %}
 !
 {% endif %}
