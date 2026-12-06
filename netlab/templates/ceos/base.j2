@@ -7,12 +7,12 @@ service routing protocols model multi-agent
 {% if dev.mlag %}
 ! netlab lab access
 ! In Clabernetes the container's firewall drops the replies of MLAG's TCP sessions (from port
-! 4432, and 50007 for IGMP snooping sync): EOS lets their traffic in, and established
+! 4432, 5541 and 50007, used by IGMP snooping sync): EOS lets their traffic in, and established
 ! connections, but conntrack does not mark these replies as established in the pod. Let them
 ! in on every boot; real switches do not need this.
 event-handler netlab-mlag-replies
    trigger on-boot
-   action bash for p in 4432 50007; do sudo iptables -C INPUT -p tcp --sport $p -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 1 -p tcp --sport $p -j ACCEPT; done
+   action bash for p in 4432 5541 50007; do sudo iptables -C INPUT -p tcp --sport $p -j ACCEPT 2>/dev/null || sudo iptables -I INPUT 1 -p tcp --sport $p -j ACCEPT; done
    delay 30
 !
 {% endif %}

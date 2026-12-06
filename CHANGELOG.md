@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.25.2
+- Fixed: MLAG IGMP snooping sync also uses TCP port 5541, whose replies the pod's firewall dropped
+  too. The `netlab-mlag-replies` handler now lets in replies from 4432, 5541 and 50007.
+
 ## 0.25.1
 - Fixed: IGMP snooping state was not synced between MLAG peers in Clabernetes. The sync runs over
   TCP port 50007 and the pod's firewall dropped its replies, as with MLAG's port 4432. The

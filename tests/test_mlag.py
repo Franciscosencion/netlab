@@ -165,4 +165,4 @@ def test_mix_host_from_mlag_leaf_to_es_leaf_is_rejected():
 
 def test_mlag_handler_lets_in_mlag_and_igmp_sync_replies():
     c = render_configs(build())["iedub02-lf01"]
-    assert "   action bash for p in 4432 50007; do sudo iptables -C INPUT -p tcp --sport $p -j ACCEPT" in c
+    assert "   action bash for p in 4432 5541 50007; do sudo iptables -C INPUT -p tcp --sport $p -j ACCEPT" in c

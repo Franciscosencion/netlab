@@ -174,5 +174,5 @@ def test_mlag_replies_let_in_on_the_core_only():
     c = render_configs(build(*raw()))
     for n in ("iedub01-cs01", "iedub01-cs02"):
         lab = c[n].split("! netlab lab access\n")[1]
-        assert "event-handler netlab-mlag-replies" in lab and "for p in 4432 50007; do" in lab
+        assert "event-handler netlab-mlag-replies" in lab and "for p in 4432 5541 50007; do" in lab
     assert "event-handler" not in c["iedub01-wr01"] and "event-handler" not in c["iedub01-as01"]
