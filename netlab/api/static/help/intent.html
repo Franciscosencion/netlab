@@ -152,13 +152,13 @@ selectively (RFC 9251, RFC 9572). netlab generates:</p>
 fabric link: the underlay carries PIM-SSM trees rooted at each VTEP, with no RP;</li>
 <li>on every VTEP, per VLAN: <code>vxlan vlan N multicast group G</code>, <code>redistribute
 igmp</code> under the VLAN in BGP (SMET, Join-Sync and Leave-Sync routes, and a wildcard S-PMSI
-route), and an IGMP snooping querier.</li>
+route), and an IGMP snooping querier sourced from the tenant VRF's multicast loopback.</li>
 </ul>
 <table class="help-table">
 <thead><tr><th>Field</th><th>Default</th><th>Meaning</th></tr></thead>
 <tbody>
 <tr><td><code>multicast.l2.underlay_pool</code></td><td>232.1.1.0/24</td><td>Underlay SSM group per VLAN at host offset VLAN id: VLAN 10 uses 232.1.1.10. Must be inside 232.0.0.0/8</td></tr>
-<tr><td><code>multicast.l2.querier_pool</code></td><td>none</td><td>Loopback10 per VTEP (same host offset as Loopback0), used as the querier address. Without it the querier uses Loopback0</td></tr>
+<tr><td><code>multicast.loopback_pool</code> on each tenant</td><td>required</td><td>Loopback10 (or <code>loopback_id</code>) per VTEP in the tenant VRF, same host offset as Loopback0: the IGMP snooping querier address. OISM uses the same loopback as the SVIs' PIM source</td></tr>
 <tr><td><code>pools.mlag_vtep</code></td><td>none</td><td>Needed with MLAG leaf pairs: the shared VTEP (Loopback2) of each pair, at the first leaf's host offset</td></tr>
 <tr><td><code>underlay_group</code> on a network</td><td>from the pool</td><td>Pick the VLAN's underlay group yourself. Two VLANs cannot share one</td></tr>
 </tbody>
@@ -170,14 +170,18 @@ pair splits the underlay groups between them so a host gets one copy) and the pa
 Loopback2 from <code>pools.mlag_vtep</code> as <code>vxlan mlag source-interface</code>. Routes
 learned from the MLAG peer get origin incomplete, so the spines reach each leaf's own VTEP over
 its own uplinks. Examples: <b>evpnmcast</b>, the lab of the Layer 2 EVPN multicast article, and
-<b>evpnmcastmix</b> (receiver on an MLAG pair, source on an Ethernet Segment). To test, install iperf on the
-hosts (<code>apk add iperf</code>, they have internet access), join with <code>iperf -s -u -U -B
-239.1.1.1 -i 1</code> on the receiver and send with <code>iperf -c 239.1.1.1 -u -T 5 -b 50K</code>
-on the source.</p>
+<b>evpnmcastmix</b> (receiver on an MLAG pair, source on an Ethernet Segment). To test (hosts
+run the netlab-host image, which has iperf), join with <code>iperf -s -u -U -B 239.1.1.1 -i
+1</code> on the receiver and send with <code>iperf -c 239.1.1.1 -u -T 5 -b 50K</code> on the
+source.</p>
 <pre class="help-code">multicast:
   l2:
     underlay_pool: 232.1.1.0/24
-    querier_pool: 10.255.10.0/27</pre>
+tenants:
+  - name: VRF10
+    l3vni: 10
+    multicast:
+      loopback_pool: 10.255.10.0/27   # Loopback10 in VRF10</pre>
 </section>
 
 <section id="h-oism">
@@ -199,7 +203,7 @@ into a VLAN, and the per-leaf VTEP and shared Loopback2 described above.</li>
 <thead><tr><th>Field</th><th>Default</th><th>Meaning</th></tr></thead>
 <tbody>
 <tr><td><code>multicast.irb.underlay_pool</code></td><td>232.1.0.0/24</td><td>Group of the n-th multicast VRF at host offset n</td></tr>
-<tr><td><code>multicast.loopback_pool</code> on a tenant</td><td>required</td><td>Loopback100, 101… per VTEP in the VRF, same host offset as Loopback0</td></tr>
+<tr><td><code>multicast.loopback_pool</code> on a tenant</td><td>required</td><td>The VRF's multicast loopback per VTEP (Loopback10, or <code>loopback_id</code>; unique per VRF), same host offset as Loopback0</td></tr>
 <tr><td><code>multicast.underlay_group</code> on a tenant</td><td>from the pool</td><td>Pick the VRF's group yourself</td></tr>
 </tbody>
 </table>

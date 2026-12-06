@@ -64,6 +64,9 @@ REPO_TAG="${CEOS_IMAGE#*/}"           # strip any registry prefix
 docker tag "$CEOS_IMAGE" "localhost:${REG_PORT}/${REPO_TAG}"
 docker push "localhost:${REG_PORT}/${REPO_TAG}"
 
+# Lab hosts: the small netlab-host image (iperf, tcpdump, iproute2, SSH)
+REG_PORT="$REG_PORT" "$(cd "$(dirname "$0")" && pwd)/build-host-image.sh"
+
 helm upgrade --install --create-namespace --namespace c9s clabernetes \
   oci://ghcr.io/clabernetes/clabernetes/clabernetes -f "$DIR/c9s-values.yaml"
 kubectl -n c9s rollout status deploy/clabernetes-manager --timeout=180s || kubectl -n c9s get pods

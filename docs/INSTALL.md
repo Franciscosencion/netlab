@@ -158,7 +158,7 @@ Run the script from the repository:
 bash scripts/c9s-cluster.sh
 ```
 
-It is safe to re-run, and does five things:
+It is safe to re-run, and does six things:
 
 1. **Writes a kind cluster config** (`~/labs/c9s/kind-c9s.yaml`) that turns on containerd's
    registry folder (`config_path = "/etc/containerd/certs.d"`) and mounts
@@ -171,7 +171,11 @@ It is safe to re-run, and does five things:
 4. **Pushes cEOS** to it as `localhost:5001/ceos:4.36.3.2M`. Inside the cluster this is
    `kind-registry:5000/ceos:4.36.3.2M`. Override the source image with
    `CEOS_IMAGE=ceos:<version> bash scripts/c9s-cluster.sh`.
-5. **Installs Clabernetes** with Helm from `oci://ghcr.io/clabernetes/clabernetes/clabernetes`,
+5. **Builds the netlab-host image** (`images/netlab-host`, Alpine with iperf, tcpdump, iproute2
+   and SSH, about 20 MB) and pushes it as `kind-registry:5000/netlab-host:1.0`, the default image
+   of Linux hosts. It needs to reach the Alpine package mirror once. Rebuild it on its own with
+   `bash scripts/build-host-image.sh`.
+6. **Installs Clabernetes** with Helm from `oci://ghcr.io/clabernetes/clabernetes/clabernetes`,
    with `globalConfig.imagePull.registryMetadataTrust` allowing plain HTTP to `kind-registry:5000`.
 
 **Why a registry is required.** Clabernetes reads every node image's manifest from a registry

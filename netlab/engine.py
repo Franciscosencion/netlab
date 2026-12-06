@@ -103,7 +103,7 @@ class SwitchModel(BaseModel):
     mlag: MlagPeering | None = None
     mlag_vtep: IPv4Interface | None = None  # shared VTEP (Loopback2) of an EVPN multicast MLAG pair
     multicast: bool = False  # PIM sparse mode on the fabric links (Layer 2 EVPN multicast)
-    igmp_querier: str | None = None  # IGMP snooping querier address on a VTEP
+    vrf_loopbacks: dict[str, str] = {}  # VRF -> this VTEP's multicast loopback address (IGMP querier)
     internet: bool = False
     mgmt_gateway: str = "172.20.20.1"
 
@@ -412,17 +412,10 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
                 a = pool.network_address + off
                 if a not in pool or a in (pool.network_address, pool.broadcast_address):
                     raise EngineError(f"tenant {t.name}: multicast.loopback_pool {pool} too small for {node} (host offset {off})")
-                ifaces[node].append(Interface(name=f"Loopback{100 + k}", clab_name=f"lo{100 + k}", vrf=t.name,
+                lid = t.multicast.loopback_id
+                ifaces[node].append(Interface(name=f"Loopback{lid}", clab_name=f"lo{lid}", vrf=t.name,
                                               ip=IPv4Interface(f"{a}/32"), kind="loopback",
-                                              description=f"{t.name} multicast (PIM and IGMP source)"))
-        l2m = spec.multicast.l2
-        if l2m and l2m.querier_pool and ctx.is_vtep(node):
-            off = int(lo.ip) - int(spec.pools.loopback.network_address)
-            q = l2m.querier_pool.network_address + off
-            if q not in l2m.querier_pool or q in (l2m.querier_pool.network_address, l2m.querier_pool.broadcast_address):
-                raise EngineError(f"multicast.l2.querier_pool {l2m.querier_pool} too small for {node} (host offset {off})")
-            ifaces[node].append(Interface(name="Loopback10", clab_name="lo10", ip=IPv4Interface(f"{q}/32"),
-                                          kind="loopback", description="IGMP snooping querier"))
+                                              description=f"{t.name} multicast (IGMP querier, PIM source)"))
 
     # fabric links: addresses + eBGP underlay sessions both ways
     for upper, lower, link in ctx.fabric_links():
@@ -650,7 +643,7 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
                 raise EngineError(f"{seen[str(g)]} and VRF {t.name} share underlay group {g}")
             seen[str(g)] = f"VRF {t.name}"
             by_name[t.name].mcast_group = str(g)
-            by_name[t.name].mcast_loopback = f"Loopback{100 + k}"
+            by_name[t.name].mcast_loopback = f"Loopback{t.multicast.loopback_id}"
     l2m = spec.multicast.l2
     if l2m:
         by_vlan = {n.vlan: n for t in spec.tenants for n in t.networks}
@@ -700,10 +693,7 @@ def resolve(design: Design, intent: FabricIntent) -> Result:
             port_channels=sorted(port_channels[node], key=lambda p: p.id),
             mlag=mlag.get(node),
             multicast=bool(l2m or irb),
-            igmp_querier=(
-                next((str(i.ip.ip) for i in ifaces[node] if i.name == "Loopback10"), str(alloc.loopbacks[node].ip))
-                if l2m and is_vtep else None
-            ),
+            vrf_loopbacks={i.vrf: str(i.ip.ip) for i in ifaces[node] if i.kind == "loopback" and i.vrf},
             internet=design.nodes[node].internet,
             mgmt_gateway=str(design.mgmt_gateway),
         )

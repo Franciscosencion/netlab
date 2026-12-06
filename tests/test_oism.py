@@ -37,7 +37,7 @@ def test_oism_leaf():
     c = render_configs(r)["iedub02-lf01"]
     for line in ("   vxlan vrf VRF10 multicast group 232.1.1.1\n", "      evpn multicast\n",
                  "   vrf VRF10\n      ipv4\n         routing\n", "   ip igmp\n",
-                 "   pim ipv4 local-interface Loopback100\n", "   ip address 10.255.10.3/32\n"):
+                 "   pim ipv4 local-interface Loopback10\n", "   ip address 10.255.10.3/32\n"):
         assert line in c
     assert "redistribute igmp" not in c and "vxlan vlan 10 multicast group" not in c
     assert "pim ipv4 sparse-mode\n" not in c.split("interface Vlan10")[1].split("!")[0]  # not on non-MLAG SVIs
@@ -69,14 +69,18 @@ def test_vrf_and_vlan_cannot_share_a_group():
         build(intent=i)
 
 
-def test_tenant_multicast_needs_irb_and_irb_needs_a_tenant():
+def test_tenant_multicast_needs_l2_or_irb_and_irb_needs_a_tenant():
     i = raw("intent.yaml")
     del i["spec"]["multicast"]["irb"]
-    with pytest.raises(ValidationError, match="add multicast.irb"):
+    with pytest.raises(ValidationError, match="add multicast.l2 or multicast.irb"):
         FabricIntent.model_validate(i)
     i = raw("intent.yaml")
     del i["spec"]["tenants"][0]["multicast"]
     with pytest.raises(ValidationError, match="no tenant sets multicast"):
+        FabricIntent.model_validate(i)
+    i = raw("intent.yaml")
+    i["spec"]["multicast"] = {"l2": {}}
+    with pytest.raises(ValidationError, match="underlay_group needs multicast.irb"):
         FabricIntent.model_validate(i)
 
 
@@ -91,6 +95,6 @@ def test_oism_on_mlag_pair():
     assert lf01.mlag_vtep is not None and lf01.vtep != r.switches["iedub02-lf02"].vtep
     c = render_configs(r)["iedub02-lf01"]
     svi = c.split("interface Vlan10\n")[1].split("!")[0]
-    assert "   pim ipv4 sparse-mode\n" in svi and "   pim ipv4 local-interface Loopback100\n" in svi
+    assert "   pim ipv4 sparse-mode\n" in svi and "   pim ipv4 local-interface Loopback10\n" in svi
     assert "   vxlan mlag source-interface Loopback2\n" in c
     assert "pim ipv4 sparse-mode" not in render_configs(r)["iedub02-lf03"].split("interface Vlan10\n")[1].split("!")[0]

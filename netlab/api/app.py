@@ -227,7 +227,7 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
     forwards = ForwardManager(store.root)
 
     def device_users(design) -> dict[str, str]:
-        return {n: "admin" for n in design.nodes}  # cEOS and network-multitool both use admin
+        return {n: "admin" for n in design.nodes}  # cEOS and netlab-host both use admin
 
     @handle
     async def system(request: Request):

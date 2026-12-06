@@ -56,10 +56,11 @@ router multicast
 {% endfor %}
 !
 {% endif %}
-{% if dev.igmp_querier %}
-{% for v in dev.vlans if v.mcast_group %}
+{% set l2m = dev.vlans | selectattr("mcast_group") | list %}
+{% for v in l2m %}
 ip igmp snooping vlan {{ v.vlan }} querier
-ip igmp snooping vlan {{ v.vlan }} querier address {{ dev.igmp_querier }}
+ip igmp snooping vlan {{ v.vlan }} querier address {{ dev.vrf_loopbacks[v.vrf] }}
 {% endfor %}
+{% if l2m %}
 !
 {% endif %}

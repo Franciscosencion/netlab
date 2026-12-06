@@ -71,7 +71,7 @@ def test_image_override_for_registry():
         {"ceos": "kind-registry:5000/ceos:4.36.3.2M"},
     )
     assert topo["topology"]["nodes"]["iedub02-lf01"]["image"] == "kind-registry:5000/ceos:4.36.3.2M"
-    assert topo["topology"]["nodes"]["h1"]["image"] == "ghcr.io/hellt/network-multitool"
+    assert topo["topology"]["nodes"]["h1"]["image"] == "kind-registry:5000/netlab-host:1.0"
 
 
 # ---------------------------------------------------------------- bigger fabric

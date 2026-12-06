@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.25.0
+- The IGMP snooping querier is sourced from a loopback in the tenant VRF (the VRF of the SVIs),
+  not the default VRF. A tenant's `multicast.loopback_pool` gives each VTEP that loopback
+  (Loopback10 by default, `loopback_id` to change it, unique per VRF); OISM uses the same loopback
+  as the SVIs' PIM and IGMP source. `multicast.l2.querier_pool` is gone: `multicast.l2` needs the
+  loopback on every tenant.
+- Linux hosts run a new small image, netlab-host (Alpine with iperf 2 and 3, tcpdump, iproute2,
+  curl, SSH admin/admin; about 20 MB), built and pushed to the kind registry by
+  `scripts/c9s-cluster.sh` or `scripts/build-host-image.sh`. The multicast examples no longer need
+  internet access to install iperf.
+
 ## 0.24.0
 - Layer 3 EVPN multicast (OISM, RFC 9625): `multicast.irb` and a `multicast` block per tenant.
   Every VTEP gets `evpn multicast` under the VRF (SBD), a per-VRF underlay SSM group, multicast

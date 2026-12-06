@@ -36,11 +36,12 @@ def test_article_values():
     lf01 = r.switches["iedub02-lf01"]
     assert (lf01.asn, str(lf01.loopback.ip), str(lf01.vtep.ip)) == (65101, "10.255.0.3", "10.255.1.3")
     assert lf01.vlans[0].mcast_group == "232.1.1.10"
-    assert [r.switches[f"iedub02-lf0{i}"].igmp_querier for i in range(1, 5)] == \
+    assert [r.switches[f"iedub02-lf0{i}"].vrf_loopbacks["VRF10"] for i in range(1, 5)] == \
         ["10.255.10.3", "10.255.10.4", "10.255.10.5", "10.255.10.6"]
     c = render_configs(r)["iedub02-lf01"]
     for line in ("   vxlan vlan 10 multicast group 232.1.1.10\n", "      redistribute igmp\n",
                  "ip igmp snooping vlan 10 querier address 10.255.10.3\n", "   pim ipv4 sparse-mode\n",
+                 "interface Loopback10\n   description VRF10 multicast (IGMP querier, PIM source)\n   vrf VRF10\n",
                  "      rd 10.255.0.3:10010\n", "      rd 10.255.0.3:10\n"):
         assert line in c
     assert lint(r) == []
@@ -52,12 +53,21 @@ def test_spines_run_pim_but_no_igmp():
     assert "igmp" not in c and "Vxlan1" not in c
 
 
-def test_querier_falls_back_to_loopback0():
+def test_l2_needs_a_querier_loopback_in_each_vrf():
     i = raw("intent.yaml")
-    del i["spec"]["multicast"]["l2"]["querier_pool"]
-    r = build(intent=i)
-    assert r.switches["iedub02-lf02"].igmp_querier == "10.255.0.4"
-    assert "Loopback10" not in render_configs(r)["iedub02-lf02"]
+    del i["spec"]["tenants"][0]["multicast"]
+    with pytest.raises(ValidationError, match="tenant VRF10: multicast.l2 needs multicast.loopback_pool"):
+        FabricIntent.model_validate(i)
+
+
+def test_querier_loopback_id_is_configurable():
+    i = raw("intent.yaml")
+    i["spec"]["tenants"][0]["multicast"]["loopback_id"] = 210
+    c = render_configs(build(intent=i))["iedub02-lf02"]
+    assert "interface Loopback210\n" in c and "querier address 10.255.10.4\n" in c
+    i["spec"]["tenants"][0]["multicast"]["loopback_id"] = 1
+    with pytest.raises(ValidationError, match="greater than or equal to 3"):
+        FabricIntent.model_validate(i)
 
 
 def test_underlay_group_override_and_uniqueness():
@@ -134,7 +144,9 @@ def test_mlag_without_multicast_is_unchanged():
 
 
 def test_without_multicast_nothing_changes():
-    c = render_configs(build(intent={**raw("intent.yaml"), "spec": {
-        k: v for k, v in raw("intent.yaml")["spec"].items() if k != "multicast"}}))
+    i = raw("intent.yaml")
+    del i["spec"]["multicast"]
+    del i["spec"]["tenants"][0]["multicast"]
+    c = render_configs(build(intent=i))
     for word in ("pim", "igmp", "router multicast", "multicast group", "Loopback10"):
         assert all(word not in cfg for cfg in c.values())

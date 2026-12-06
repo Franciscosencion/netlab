@@ -25,7 +25,7 @@ spec:
       l3vni: 10                 # the SBD reuses the L3 VNI, RD and RT of the IP-VRF
       multicast:
         underlay_group: 232.1.1.1     # one underlay SSM group for the whole VRF
-        loopback_pool: 10.255.10.0/27 # Loopback100 in VRF10: PIM and IGMP source of the SVIs
+        loopback_pool: 10.255.10.0/27 # Loopback10 in VRF10: PIM and IGMP source of the SVIs
       networks:
         - {name: vlan10, vlan: 10, l2vni: 10010, prefix: 10.10.10.0/24, gateway: 10.10.10.1}
         - {name: vlan11, vlan: 11, l2vni: 10011, prefix: 10.10.11.0/24, gateway: 10.10.11.1}

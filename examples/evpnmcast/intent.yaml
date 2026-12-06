@@ -21,10 +21,11 @@ spec:
   multicast:
     l2:
       underlay_pool: 232.1.1.0/24   # VLAN 10 -> underlay SSM group 232.1.1.10
-      querier_pool: 10.255.10.0/27  # Loopback10: IGMP snooping querier address, 10.255.10.3-.6
   tenants:
     - name: VRF10
       l3vni: 10
+      multicast:
+        loopback_pool: 10.255.10.0/27   # Loopback10 in VRF10 on each VTEP: IGMP querier, 10.255.10.3-.6
       networks:
         - {name: vlan10, vlan: 10, l2vni: 10010, prefix: 10.10.10.0/24, gateway: 10.10.10.1}
   attachments:

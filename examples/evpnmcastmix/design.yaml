@@ -14,8 +14,8 @@ nodes:
   iedub02-lf02: {platform: ceos, role: leaf, mlag: true}
   iedub02-lf03: {platform: ceos, role: leaf}
   iedub02-lf04: {platform: ceos, role: leaf}
-  receiver: {platform: linux, role: host, internet: true}   # internet: to install iperf (apk add iperf)
-  source: {platform: linux, role: host, internet: true}
+  receiver: {platform: linux, role: host}   # netlab-host image: iperf, tcpdump
+  source: {platform: linux, role: host}
 links:
   - [iedub02-sp01:eth1, iedub02-lf01:eth2]
   - [iedub02-sp01:eth2, iedub02-lf02:eth2]

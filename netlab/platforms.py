@@ -47,7 +47,7 @@ PLATFORMS: dict[str, Platform] = {
     "linux": Platform(
         name="linux",
         clab_kind="linux",
-        default_image="ghcr.io/hellt/network-multitool",
+        default_image="kind-registry:5000/netlab-host:1.0",  # scripts/build-host-image.sh
         iface_pattern=r"eth[1-9]\d*",
         is_switch=False,
         templates=None,  # hosts are configured with containerlab exec

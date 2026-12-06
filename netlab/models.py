@@ -193,11 +193,12 @@ class TenantNetwork(Strict):
 
 
 class TenantMulticast(Strict):
-    """Layer 3 EVPN multicast (OISM, RFC 9625) in this VRF; needs multicast.irb."""
-    # Loopback per VTEP in this VRF (same host offset as Loopback0): the PIM and IGMP address of the
-    # SVIs, which use a virtual (anycast) address (pim ipv4 local-interface).
-    loopback_pool: IPv4Network
-    underlay_group: IPv4Address | None = None  # default: multicast.irb.underlay_pool, offset = VRF order
+    """Multicast in this VRF. The loopback is the VRF's own multicast address on each VTEP: the
+    IGMP snooping querier address (multicast.l2) and the PIM and IGMP source of the SVIs, which
+    only have the anycast virtual address (multicast.irb, pim ipv4 local-interface)."""
+    loopback_pool: IPv4Network  # one address per VTEP, same host offset as Loopback0
+    loopback_id: int = Field(10, ge=3, le=8999)  # Loopback10 by default; unique per VRF (0-2 are the fabric's)
+    underlay_group: IPv4Address | None = None  # OISM: VRF group, default multicast.irb.underlay_pool
 
 
 class Tenant(Strict):
@@ -212,10 +213,6 @@ class L2Multicast(Strict):
     Join/Leave-Sync routes (redistribute igmp), and a wildcard S-PMSI per VLAN over a PIM-SSM tree
     in the underlay (PIM sparse mode on every fabric link)."""
     underlay_pool: IPv4Network = IPv4Network("232.1.1.0/24")  # VLAN n -> host offset n
-    # Loopback10 per VTEP, used as the IGMP snooping querier address (same host offset as Loopback0).
-    # Leave it out and each VTEP queries from its Loopback0 address.
-    querier_pool: IPv4Network | None = None
-
     @model_validator(mode="after")
     def _ssm(self):
         if not self.underlay_pool.subnet_of(IPv4Network("232.0.0.0/8")):
@@ -473,8 +470,18 @@ class FabricIntent(Strict):
         if spec.multicast.irb and spec.overlay.type != "evpn-vxlan":
             raise ValueError("multicast.irb needs overlay type evpn-vxlan")
         mt = [t.name for t in spec.tenants if t.multicast]
-        if mt and not spec.multicast.irb:
-            raise ValueError(f"tenant {mt[0]} sets multicast: add multicast.irb to the intent")
+        if mt and not (spec.multicast.irb or spec.multicast.l2):
+            raise ValueError(f"tenant {mt[0]} sets multicast: add multicast.l2 or multicast.irb to the intent")
+        if not spec.multicast.irb and any(t.multicast and t.multicast.underlay_group for t in spec.tenants):
+            raise ValueError("a tenant multicast.underlay_group needs multicast.irb (OISM)")
+        if spec.multicast.l2:
+            for t in spec.tenants:
+                if not t.multicast:
+                    raise ValueError(f"tenant {t.name}: multicast.l2 needs multicast.loopback_pool on the tenant "
+                                     "(the IGMP snooping querier address, in the VRF of its SVIs)")
+        ids = [t.multicast.loopback_id for t in spec.tenants if t.multicast]
+        if len(ids) != len(set(ids)):
+            raise ValueError("tenant multicast.loopback_id must be unique per VRF")
         if spec.multicast.irb and not mt:
             raise ValueError("multicast.irb: no tenant sets multicast (loopback_pool)")
         if spec.overlay.type == "evpn-vxlan":

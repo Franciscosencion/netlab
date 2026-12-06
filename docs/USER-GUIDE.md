@@ -344,7 +344,11 @@ VTEPs, two all-active Ethernet Segments, VLAN 10 / VNI 10010, underlay group 232
 multicast:
   l2:
     underlay_pool: 232.1.1.0/24     # default; VLAN n -> host offset n (VLAN 10 -> 232.1.1.10)
-    querier_pool: 10.255.10.0/27    # optional; Loopback10 per VTEP as the IGMP querier address
+tenants:
+  - name: VRF10
+    multicast:
+      loopback_pool: 10.255.10.0/27 # Loopback10 per VTEP in VRF10: the IGMP querier address
+      loopback_id: 10               # default; unique per VRF, 3 or higher
 ```
 
 | Generated | Where |
@@ -353,11 +357,11 @@ multicast:
 | `pim ipv4 sparse-mode` | every fabric link (PIM-SSM trees, no RP: 232.0.0.0/8 is SSM) |
 | `vxlan vlan N multicast group G` | every VTEP, per VLAN |
 | `redistribute igmp` under `router bgp` / `vlan N` | every VTEP (SMET, Join-Sync, Leave-Sync, S-PMSI) |
-| `ip igmp snooping vlan N querier` and `querier address` | every VTEP: Loopback10, or Loopback0 without `querier_pool` |
+| `ip igmp snooping vlan N querier` and `querier address` | every VTEP: the VLAN's VRF loopback (Loopback10 in that VRF) |
 
 A network can set `underlay_group` to choose its group. Rejected: a pool outside 232.0.0.0/8, a
 pool with no host offset for a VLAN, two VLANs on one group, `multicast.l2` without
-`evpn-vxlan`, and MLAG pairs without `pools.mlag_vtep`.
+`evpn-vxlan`, a tenant without `multicast.loopback_pool`, and MLAG pairs without `pools.mlag_vtep`.
 
 With MLAG leaf pairs (example `examples/evpnmcastmix`), following Arista's Multicast EVPN MLAG
 design: each leaf keeps its own Loopback1 as `vxlan source-interface` and roots its own PIM-SSM
@@ -381,7 +385,7 @@ tenants:
     l3vni: 10
     multicast:
       underlay_group: 232.1.1.1        # optional, else from the pool
-      loopback_pool: 10.255.10.0/27    # Loopback100 (101, ...) per VTEP in the VRF
+      loopback_pool: 10.255.10.0/27    # Loopback10 per VTEP in the VRF (shared with the L2 querier)
 ```
 
 | Generated on every VTEP | Why |
@@ -389,7 +393,7 @@ tenants:
 | `evpn multicast` under `router bgp` / `vrf` | creates the SBD (reusing the VRF's L3 VNI, RD and RT); SMET routes go in the SBD |
 | `vxlan vrf NAME multicast group G` | one underlay SSM group per VRF |
 | `router multicast` / `vrf NAME` / `ipv4` / `routing` | multicast routing in the VRF |
-| `ip igmp`, `pim ipv4 local-interface LoopbackN` on each SVI of the VRF | the SVIs use the anycast virtual address, so IGMP and PIM use the VRF loopback |
+| `ip igmp`, `pim ipv4 local-interface Loopback10` on each SVI of the VRF | the SVIs use the anycast virtual address, so IGMP and PIM use the VRF loopback |
 | `pim ipv4 sparse-mode` on the SVIs, MLAG pairs only | one peer routes into each VLAN (Arista Multicast EVPN MLAG) |
 
 No `software-forwarding sfe`: SFE is the default from EOS 4.35.2F (older images need it under
@@ -412,6 +416,14 @@ All allocation is deterministic: the same files always give the same addresses.
 
 Allocations are recomputed on every render. Adding a device can shift addresses of devices that
 sort after it.
+
+## Linux hosts
+
+Hosts run the **netlab-host** image (`kind-registry:5000/netlab-host:1.0`): Alpine with bash,
+iproute2, ping, tcpdump, iperf (2.x, for multicast tests), iperf3, curl and an SSH server
+(admin/admin). About 20 MB, so many hosts stay cheap. `scripts/c9s-cluster.sh` builds it and pushes
+it to the kind registry; to rebuild by hand, run `scripts/build-host-image.sh`. A design can still
+set another image per host or under `defaults.linux.image`.
 
 ## Internet access
 
@@ -443,7 +455,7 @@ ansible -i dc1-inventory.yml eos -m arista.eos.eos_command -a "commands='show ve
 | Inventory part | Contents |
 | --- | --- |
 | `eos` group | cEOS devices; `ansible.netcommon.network_cli`, `arista.eos.eos`, `admin`/`admin`, enable mode, host keys not checked |
-| `linux_hosts` group | Linux hosts over SSH, if their image runs an SSH server |
+| `linux_hosts` group | Linux hosts over SSH (the netlab-host image runs one, admin/admin) |
 | one group per role | the series' names for known roles (`wan_router`, `access_switch`, …), the role itself for others |
 | one group per site | `site_<site>` for devices named `<site>-<code><nn>` |
 | each host | `ansible_host: 127.0.0.1` and its own `ansible_port` |
