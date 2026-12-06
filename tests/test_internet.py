@@ -6,7 +6,7 @@ import yaml
 
 from netlab.engine import resolve
 from netlab.models import Design, FabricIntent
-from netlab.render import NO_INTERNET, clab_topology, render_configs
+from netlab.render import NO_INTERNET, clab_topology, fabric_default, render_configs
 
 EX = Path(__file__).resolve().parents[1] / "examples" / "evpn1"
 
@@ -22,15 +22,20 @@ def build(mut=None):
 def test_default_is_off_for_hosts_and_switches():
     r = build()
     nodes = clab_topology(r)["topology"]["nodes"]
-    assert nodes["h1"]["exec"][-1] == NO_INTERNET
+    # a host on a fabric network: default route through the anycast gateway, cluster ranges on eth0
+    h1 = r.hosts["h1"]
+    assert nodes["h1"]["exec"][-1] == fabric_default(h1.gateway, h1.iface)
+    assert f"ip route replace default via {h1.gateway} dev {h1.iface}" in nodes["h1"]["exec"][-1]
+    assert "10.0.0.0/8" not in nodes["h1"]["exec"][-1] and "10.244.0.0/16" in nodes["h1"]["exec"][-1]
     assert "ip route 0.0.0.0/0" not in render_configs(r)["iedub02-lf01"]
 
 
 def test_host_with_internet_keeps_default_route():
     r = build(lambda d: d["nodes"]["h1"].update(internet=True))
     exec_ = clab_topology(r)["topology"]["nodes"]["h1"]["exec"]
-    assert NO_INTERNET not in exec_
-    assert clab_topology(r)["topology"]["nodes"]["h2"]["exec"][-1] == NO_INTERNET
+    assert not any("default" in c for c in exec_)  # keeps the management default route
+    h2 = r.hosts["h2"]
+    assert clab_topology(r)["topology"]["nodes"]["h2"]["exec"][-1] == fabric_default(h2.gateway, h2.iface)
 
 
 def test_ceos_with_internet_gets_default_route_and_dns():

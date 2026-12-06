@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.0
+- Hosts attached to a network in the intent take their default route through the network's
+  anycast gateway (the VTEP SVI) instead of dropping it. Only kind's pod and service ranges,
+  172.16/12 and 100.64/10 stay on the management network; 10.0.0.0/8 no longer does, so the
+  fabric's own 10.x addresses (VTEP and querier loopbacks) are reached through the fabric. Hosts
+  with internet access keep the management default route, and hosts outside the intent keep the
+  old policy.
+
 ## 0.25.2
 - Fixed: MLAG IGMP snooping sync also uses TCP port 5541, whose replies the pod's firewall dropped
   too. The `netlab-mlag-replies` handler now lets in replies from 4432, 5541 and 50007.

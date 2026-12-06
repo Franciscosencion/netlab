@@ -437,7 +437,8 @@ Per device, off by default, set in the Design side panel.
 
 | | Off | On |
 | --- | --- | --- |
-| Linux host | Keeps routes to 10/8, 172.16/12 and 100.64/10 through the management network and drops its default route. Terminals, SSH and Kubernetes keep working; public addresses do not. | Keeps its default route through the management network |
+| Linux host attached to a network in the intent | Default route through the network's anycast gateway (the VTEP SVI), so all its traffic goes into the fabric. kind's pod and service ranges (10.244/16, 10.96/12), 172.16/12 and 100.64/10 stay on the management network, so terminals, SSH and Kubernetes keep working. | Keeps its default route through the management network |
+| Other Linux hosts | Keep 10/8, 172.16/12 and 100.64/10 through the management network and drop the default route: public addresses become unreachable | Keeps its default route through the management network |
 | cEOS | No default route in the default VRF: Management0 lives in VRF `mgmt`, so its default route never competes with BGP or OSPF defaults | `ip route 0.0.0.0/0 egress-vrf mgmt <mgmt_gateway>`, DNS 1.1.1.1 and 8.8.8.8 through VRF mgmt |
 
 ## Configuring a lab with Ansible

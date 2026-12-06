@@ -40,9 +40,30 @@ NO_INTERNET = (
 )
 
 
+# Kubernetes ranges a host keeps through the management network when its default route goes into
+# the fabric: kind's pod and service networks, the Docker/kind and carrier-grade NAT ranges. Not all
+# of 10.0.0.0/8, which would also catch the fabric's own addresses (VTEP and querier loopbacks).
+MGMT_KEEP = ("10.244.0.0/16", "10.96.0.0/12", "172.16.0.0/12", "100.64.0.0/10")
+
+
+def fabric_default(gateway: str, iface: str) -> str:
+    """Default route through the fabric's anycast gateway; cluster ranges stay on eth0."""
+    keep = " ".join(MGMT_KEEP)
+    return (
+        "sh -c 'm=$(ip route show default dev eth0 | awk \"{print \\$3; exit}\"); "
+        f"if [ -n \"$m\" ]; then for p in {keep}; do ip route replace $p via $m dev eth0; done; fi; "
+        f"ip route replace default via {gateway} dev {iface}'"
+    )
+
+
 def linux_exec(result: Result, node: str) -> list[str]:
     cmds = host_exec(result, node) if node in result.hosts else []
-    if not result.design.nodes[node].internet:
+    if result.design.nodes[node].internet:
+        return cmds  # default route stays on the management network
+    if node in result.hosts:
+        h = result.hosts[node]
+        cmds.append(fabric_default(h.gateway, h.iface))
+    else:
         cmds.append(NO_INTERNET)
     return cmds
 

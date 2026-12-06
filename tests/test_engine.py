@@ -12,7 +12,7 @@ from netlab.cli import main
 from netlab.engine import EngineError, resolve
 from netlab.lint import lint
 from netlab.models import Design, FabricIntent
-from netlab.render import NO_INTERNET, clab_topology, render_configs
+from netlab.render import NO_INTERNET, clab_topology, fabric_default, render_configs
 
 ROOT = Path(__file__).resolve().parents[1]
 PHASE0 = ROOT / "examples" / "phase0"
@@ -61,7 +61,7 @@ def test_hosts_get_address_and_routes():
         "ip addr add 192.168.10.11/24 dev eth1",
         "ip route add 192.168.20.0/24 via 192.168.10.1",
         "ip route add 10.0.0.0/24 via 192.168.10.1",
-        NO_INTERNET,
+        fabric_default("192.168.10.1", "eth1"),
     ]
 
 

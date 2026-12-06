@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from netlab.engine import EngineError, resolve
 from netlab.lint import lint
 from netlab.models import Design, FabricIntent
-from netlab.render import NO_INTERNET, clab_topology, render_configs
+from netlab.render import NO_INTERNET, clab_topology, fabric_default, render_configs
 
 ROOT = Path(__file__).resolve().parents[1]
 EX = ROOT / "examples" / "evpn1"
@@ -55,7 +55,7 @@ def test_hosts_route_only_inside_their_vrf():
     assert topo["topology"]["nodes"]["h4"]["exec"] == [
         "ip addr add 192.168.20.14/24 dev eth1",
         "ip route add 192.168.10.0/24 via 192.168.20.1",
-        NO_INTERNET,
+        fabric_default("192.168.20.1", "eth1"),
     ]
 
 
