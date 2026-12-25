@@ -338,6 +338,10 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
             return err(400, f"unknown runtime {runtime!r}")
         if jobs.running(name):
             return err(409, "a job is already running for this lab")
+        if runtime == "c9s" and not Path(kubeconfig()).is_file():
+            return err(400, f"no Kubernetes config at {kubeconfig()}: the kind cluster is not set up for "
+                            "this user. Run 'bash scripts/c9s-cluster.sh' as your normal user (or, if the "
+                            "cluster exists, 'kind export kubeconfig --name c9s'), then deploy again.")
         images = {k: v for k, v in (body.get("images") or {}).items() if v}
         config = body.get("config", "intent")
         if config not in ("intent", "bare"):

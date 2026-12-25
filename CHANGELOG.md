@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.2
+- A Clabernetes deploy with no Kubernetes config for the user stops with a message that says to
+  run `scripts/c9s-cluster.sh` (or `kind export kubeconfig --name c9s`), instead of containerlab's
+  bare "no such file" error.
+
 ## 0.26.1
 - Install guide: a short version at the top with the order (install-tools.sh, reopen the
   terminal, import cEOS, c9s-cluster.sh, netlab), the prerequisites of the cluster step, the

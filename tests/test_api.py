@@ -220,3 +220,13 @@ async def test_deployed_lab_cannot_be_deleted(client):
             break
     st, r = await client.delete("/api/labs/busy")
     assert st == 200
+
+
+@pytest.mark.anyio
+async def test_c9s_deploy_without_kubeconfig_says_what_to_do(tmp_path, monkeypatch):
+    monkeypatch.setenv("KUBECONFIG", str(tmp_path / "missing" / "config"))
+    real = Client(create_app(tmp_path / "store", fake_runtime=False))
+    await real.post("/api/labs", {"name": "dc1", "example": "evpn1"})
+    st, body = await real.post("/api/labs/dc1/deploy", {"runtime": "c9s"})
+    assert st == 400
+    assert "no Kubernetes config" in body["error"] and "c9s-cluster.sh" in body["error"]
