@@ -46,7 +46,9 @@ exec "$@"
     pods.write_text(json.dumps(PODS))
     tool(b, "kubectl", f'cat {pods}\n')
     monkeypatch.setenv("PATH", f"{b}:{os.environ['PATH']}")
-    monkeypatch.setenv("KUBECONFIG", "/tmp/kc")
+    kc = tmp_path / "kc"
+    kc.write_text("apiVersion: v1\nkind: Config\n")  # deploy checks the kubeconfig exists
+    monkeypatch.setenv("KUBECONFIG", str(kc))
     return log
 
 
@@ -65,8 +67,9 @@ async def test_c9s_deploy_runs_containerlab_and_reads_pods(tmp_path, fake_bin):
             break
     assert job["state"] == "succeeded", job["log"]
     calls = fake_bin.read_text()
-    assert "sudo -n CLAB_KUBECONFIG=/tmp/kc containerlab --runtime c9s deploy -t" in calls
-    assert "--reconfigure" in calls and "KUBECONFIG=/tmp/kc" in calls
+    kc = str(tmp_path / "kc")
+    assert f"sudo -n CLAB_KUBECONFIG={kc} containerlab --runtime c9s deploy -t" in calls
+    assert "--reconfigure" in calls and f"KUBECONFIG={kc}" in calls
 
     topo = (tmp_path / "home" / "labs" / "dc1" / "build" / "dc1.clab.yml").read_text()
     assert "image: kind-registry:5000/ceos:4.36.3.2M" in topo
