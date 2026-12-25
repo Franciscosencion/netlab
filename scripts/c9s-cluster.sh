@@ -13,6 +13,30 @@ REG_PORT="5001"                       # host-side port (localhost:5001)
 CEOS_IMAGE="${CEOS_IMAGE:-ceos:4.36.3.2M}"
 DIR="$HOME/labs/c9s"
 
+# ---- preflight: say what is missing before changing anything
+if [ "$(id -u)" -eq 0 ]; then
+  echo "Run this as your normal user, not with sudo: it keeps its files in your home folder and" >&2
+  echo "calls sudo itself where it needs to.   bash scripts/c9s-cluster.sh" >&2
+  exit 1
+fi
+missing=()
+for t in docker kind kubectl helm; do command -v "$t" >/dev/null || missing+=("$t"); done
+if [ ${#missing[@]} -gt 0 ]; then
+  echo "Missing: ${missing[*]}. Install the tools first:   bash scripts/install-tools.sh" >&2
+  echo "(then close and reopen the terminal, and run this script again; docs/INSTALL.md steps 2 and 5)" >&2
+  exit 1
+fi
+if ! docker info >/dev/null 2>&1; then
+  echo "Docker is not reachable as $USER. If install-tools.sh just added you to the docker group," >&2
+  echo "close and reopen the terminal (or run 'wsl --shutdown' in PowerShell) and try again." >&2
+  exit 1
+fi
+if ! docker image inspect "$CEOS_IMAGE" >/dev/null 2>&1; then
+  echo "cEOS image $CEOS_IMAGE is not in Docker. Import it first (docs/INSTALL.md step 3), or name" >&2
+  echo "the one you have:   CEOS_IMAGE=ceos:<version> bash scripts/c9s-cluster.sh" >&2
+  exit 1
+fi
+
 mkdir -p "$DIR/certs.d/${REG_NAME}:5000"
 
 # containerd on the node: pull kind-registry:5000 over HTTP

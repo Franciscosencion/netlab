@@ -4,6 +4,17 @@
 # Safe to re-run. Follows docs/INSTALL.md steps 2 and 5; read those for what each part does.
 set -euo pipefail
 
+if [ "$(id -u)" -eq 0 ]; then
+  echo "Run this as your normal user, not with sudo: it calls sudo itself and adds you to the" >&2
+  echo "docker group.   bash scripts/install-tools.sh" >&2
+  exit 1
+fi
+. /etc/os-release 2>/dev/null || true
+if [ "${ID:-}" = ubuntu ] && [ "${VERSION_ID%%.*}" -lt 22 ] 2>/dev/null; then
+  echo "Warning: Ubuntu ${VERSION_ID}. netlab needs Python 3.11+, which Ubuntu 20.04 does not ship;" >&2
+  echo "use an Ubuntu 22.04 or 24.04 WSL distribution (docs/INSTALL.md step 1)." >&2
+fi
+
 if ! command -v containerlab >/dev/null; then
   echo "== Docker + containerlab"
   curl -sL https://containerlab.dev/setup | sudo -E bash -s "all"

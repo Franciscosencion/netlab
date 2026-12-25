@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.1
+- Install guide: a short version at the top with the order (install-tools.sh, reopen the
+  terminal, import cEOS, c9s-cluster.sh, netlab), the prerequisites of the cluster step, the
+  Ubuntu 22.04+ / Python 3.11+ requirement and the pip upgrade before the editable install.
+- `c9s-cluster.sh` checks first that it is not run as root, that docker, kind, kubectl and helm are
+  installed, that Docker is reachable and that the cEOS image is imported, and says what to do.
+  `install-tools.sh` refuses root too and warns on Ubuntu older than 22.04.
+
 ## 0.26.0
 - Hosts attached to a network in the intent take their default route through the network's
   anycast gateway (the VTEP SVI) instead of dropping it. Only kind's pod and service ranges,

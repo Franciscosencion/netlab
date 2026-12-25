@@ -34,12 +34,14 @@ campus to configs proven on the cluster.
 
 ## Quick start
 
-On a prepared machine (Docker, containerlab, kind cluster with Clabernetes and a local registry;
-see [docs/INSTALL.md](docs/INSTALL.md)):
+On a new machine, prepare it first, as your normal user and in this order (details in
+[docs/INSTALL.md](docs/INSTALL.md)): `bash scripts/install-tools.sh`, reopen the terminal, import
+the cEOS image, then `bash scripts/c9s-cluster.sh`. Then, with Python 3.11 or newer:
 
 ```bash
 git clone https://github.com/<your-account>/netlab.git && cd netlab
 python3 -m venv .venv && source .venv/bin/activate
+python -m pip install --upgrade pip
 pip install -e '.[dev]'
 pytest -q
 netlab serve                     # open http://localhost:8080

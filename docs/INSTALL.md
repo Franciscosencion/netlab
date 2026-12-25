@@ -32,8 +32,21 @@ Time needed: about an hour, most of it downloads.
 11. [After a reboot](#11-after-a-reboot)
 12. [Removing everything](#12-removing-everything)
 
-Steps 2 and 5 are also scripted in `scripts/install-tools.sh`; step 6 is `scripts/c9s-cluster.sh`.
-The manual steps are kept here so you know what each script does.
+### The short version
+
+Run these in order, inside Ubuntu, **as your normal user** (not with `sudo`: the scripts call sudo
+themselves where they need it, and keep their files under your home folder):
+
+```bash
+bash scripts/install-tools.sh      # steps 2 and 5: Docker, containerlab, kubectl, helm, kind
+#   close and reopen the terminal (docker group), then:
+docker import cEOS64-lab-4.36.3.2M.tar.xz ceos:4.36.3.2M   # step 3 (import, not load)
+bash scripts/c9s-cluster.sh        # step 6: kind cluster, registry, images, Clabernetes
+# step 7: netlab itself (Python 3.11+), then steps 8 and 9
+```
+
+`c9s-cluster.sh` stops with a message if a tool from `install-tools.sh` or the cEOS image is
+missing. The manual steps below show what each script does.
 
 ---
 
@@ -47,6 +60,10 @@ The manual steps are kept here so you know what each script does.
 ```powershell
 wsl --install -d Ubuntu-24.04
 ```
+
+If it answers `Invalid distribution name`, list the names WSL offers with `wsl --list --online` and
+use the newest Ubuntu LTS from that list (`Ubuntu-24.04`, or `Ubuntu`). Use Ubuntu 22.04 or newer:
+20.04 ships Python 3.8, and netlab needs 3.11 or newer.
 
 Reboot. Ubuntu opens and asks for a Linux user name and password. Then, back in PowerShell:
 
@@ -152,7 +169,11 @@ sudo sysctl --system
 
 ## 6. Cluster, registry and Clabernetes
 
-Run the script from the repository:
+**Before you run it:** steps 2, 3 and 5 are done (or `scripts/install-tools.sh` has run and you
+reopened the terminal), `docker ps` works without sudo, and `docker images` lists the cEOS image.
+The script checks all of this first and says what is missing.
+
+Run it from the repository, as your normal user (not with `sudo`):
 
 ```bash
 bash scripts/c9s-cluster.sh
@@ -196,8 +217,10 @@ docker exec c9s-control-plane containerd config dump 2>/dev/null | grep "config_
 cd ~
 git clone https://github.com/<your-account>/netlab.git
 cd netlab
+python3 --version             # 3.11 or newer (Ubuntu 24.04 has 3.12)
 python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install --upgrade pip   # older pip cannot install this project in editable mode
 pip install -e '.[dev]'
 pytest -q                     # all tests pass; no cluster needed
 ```
