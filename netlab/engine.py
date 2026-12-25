@@ -281,7 +281,10 @@ def check_fit(design: Design, intent: FabricIntent) -> None:
         if plat.is_switch and nd.role not in roles:
             raise EngineError(f"node {name}: role {nd.role!r} has no ASN in pools.asn")
         if plat.is_switch and plat.templates is None:
-            raise EngineError(f"node {name}: no config templates for {plat.name} yet")
+            raise EngineError(
+                f"node {name}: no config templates for {plat.name} yet. Deploy the lab with "
+                "Configuration 'None: management and SSH only' on the Lab tab (bare mode)"
+            )
     for att in intent.spec.attachments:
         nd = design.nodes.get(att.host)
         if nd is None:

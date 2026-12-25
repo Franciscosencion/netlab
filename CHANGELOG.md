@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.27.1
+- Opening a lab whose design has a device netlab cannot generate configs for (SONiC, XRd) selects
+  Configuration "None: management and SSH only" on the Lab tab. The device panel and the engine's
+  error say to deploy in that mode.
+
 ## 0.27.0
 - New platform **SONiC** (containerlab kind `sonic-vm`, community SONiC as a VM built with
   srl-labs/vrnetlab). Bare mode for now: it boots SONiC's default config with SSH (admin/admin);

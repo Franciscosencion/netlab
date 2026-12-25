@@ -94,6 +94,11 @@ async function openLab(name) {
   $("#intent-errors").innerHTML = ""; setMsg($("#intent-msg"), "");
   autoPlace();
   $("#naming-series").checked = S.design.naming === "series";
+  // a design with a device netlab cannot generate configs for (SONiC, XRd) deploys in bare mode
+  const unrendered = [...new Set(Object.values(S.design.nodes).map(n => n.platform)
+    .filter(p => S.platforms[p] && !S.platforms[p].rendered))];
+  if (unrendered.length) $("#config-mode").value = "bare";
+  S.unrendered = unrendered;
   drawCanvas(); drawInspector();
   designFitted = false;
   if (S.view === "design") requestAnimationFrame(() => { designVP.fit(nodeNames()); designFitted = true; });
@@ -573,7 +578,7 @@ function drawInspector() {
     $("#i-net").addEventListener("change", e => { n.internet = e.target.checked; markDirty(); drawCanvas(); });
     if ($("#i-mlag")) $("#i-mlag").addEventListener("change", e => { n.mlag = e.target.checked; markDirty(); drawCanvas(); });
     $("#i-del").addEventListener("click", removeSelected);
-    if (!S.platforms[n.platform].rendered) setMsg($("#i-msg"), "Configs for XRd come in a later phase. Rendering stops at this device.", "bad");
+    if (!S.platforms[n.platform].rendered) setMsg($("#i-msg"), `netlab does not generate ${PLATFORM_LABEL[n.platform] || n.platform} configs yet: deploy this lab with Configuration "None: management and SSH only" on the Lab tab.`, "bad");
     return;
   }
   if (S.selLink !== null) {

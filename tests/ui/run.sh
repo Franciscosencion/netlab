@@ -7,7 +7,7 @@ cd "$(dirname "$0")/../.."
 HOME_DIR=$(mktemp -d)
 PORT=${PORT:-8099}
 export NETLAB_URL="http://127.0.0.1:$PORT"
-for check in ui_terminals ui_canvas ui_themes ui_bare ui_inspector ui_branch ui_campus ui_intent_help ui_labs ui_mlag; do
+for check in ui_terminals ui_canvas ui_themes ui_bare ui_inspector ui_branch ui_campus ui_intent_help ui_labs ui_mlag ui_sonic; do
   rm -rf "$HOME_DIR"/*
   python3 -m netlab serve --port "$PORT" --home "$HOME_DIR" --fake-runtime >/dev/null 2>&1 &
   PID=$!; sleep 2
