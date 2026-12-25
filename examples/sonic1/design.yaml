@@ -1,0 +1,23 @@
+apiVersion: netlab.io/v1
+kind: Design
+metadata:
+  name: sonic1
+naming: series
+defaults:
+  ceos: {image: "ceos:4.36.3.2M"}
+  sonic: {image: "kind-registry:5000/sonic-vm:latest"}   # scripts/build-sonic-image.sh
+# A first SONiC lab, deployed in bare mode: two SONiC leaves under one cEOS spine, plus a host on
+# each leaf. SONiC boots its default config (management and SSH, login admin/admin); you configure
+# the fabric by hand. SONiC ports: eth1 = Ethernet0, eth2 = Ethernet4, eth3 = Ethernet8.
+nodes:
+  iedub03-sp01: {platform: ceos, role: spine}
+  iedub03-lf01: {platform: sonic, role: leaf}
+  iedub03-lf02: {platform: sonic, role: leaf}
+  h1: {platform: linux, role: host}
+  h2: {platform: linux, role: host}
+links:
+  - [iedub03-sp01:eth1, iedub03-lf01:eth1]   # lf01 Ethernet0
+  - [iedub03-sp01:eth2, iedub03-lf02:eth1]   # lf02 Ethernet0
+  - [iedub03-lf01:eth2, iedub03-lf02:eth2]   # Ethernet4 on both: a leaf-to-leaf link
+  - [iedub03-lf01:eth3, h1:eth1]             # Ethernet8
+  - [iedub03-lf02:eth3, h2:eth1]             # Ethernet8

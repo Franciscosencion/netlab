@@ -99,14 +99,16 @@ kubectl -n c9s rollout status deploy/clabernetes-manager --timeout=180s || kubec
 # single-node cluster with 16 CPUs schedules at most ~15 cEOS and leaves the rest Pending. A
 # request is only a reservation, not a cap: cEOS still uses more CPU while it boots.
 CEOS_CPU="${CEOS_CPU:-250m}" CEOS_MEM="${CEOS_MEM:-1Gi}"
+# SONiC-VM runs a 4 GB VM inside its pod (vrnetlab), so reserve the memory it will use.
+SONIC_CPU="${SONIC_CPU:-500m}" SONIC_MEM="${SONIC_MEM:-4Gi}"
 for i in $(seq 1 30); do
   read -r CFG_NS CFG_NAME < <(kubectl get configs.c9s.run -A --no-headers 2>/dev/null | awk '{print $1, $2; exit}')
   [ -n "${CFG_NAME:-}" ] && break; sleep 2
 done
 if [ -n "${CFG_NAME:-}" ]; then
   kubectl -n "$CFG_NS" patch configs.c9s.run "$CFG_NAME" --type merge -p \
-    "{\"spec\":{\"deployment\":{\"resourcesByKind\":{\"arista_ceos\":{\"requests\":{\"cpu\":\"$CEOS_CPU\",\"memory\":\"$CEOS_MEM\"}}}}}}"
-  echo "cEOS requests set to $CEOS_CPU CPU, $CEOS_MEM memory"
+    "{\"spec\":{\"deployment\":{\"resourcesByKind\":{\"arista_ceos\":{\"requests\":{\"cpu\":\"$CEOS_CPU\",\"memory\":\"$CEOS_MEM\"}},\"sonic-vm\":{\"requests\":{\"cpu\":\"$SONIC_CPU\",\"memory\":\"$SONIC_MEM\"}}}}}}"
+  echo "cEOS requests set to $CEOS_CPU CPU, $CEOS_MEM memory; SONiC-VM to $SONIC_CPU CPU, $SONIC_MEM"
 else
   echo "WARNING: Clabernetes config not found; set arista_ceos requests by hand (docs/TROUBLESHOOTING.md)"
 fi

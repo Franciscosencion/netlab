@@ -29,7 +29,7 @@ def group_name(text: str) -> str:
 def inventory(design: Design, ports: dict[str, int], creds: dict | None = None) -> str:
     creds = creds or {"username": "admin", "password": "admin"}
     lab = design.metadata.name
-    eos, linux, other = {}, {}, {}
+    eos, linux, sonic, other = {}, {}, {}, {}
     roles: dict[str, dict] = {}
     sites: dict[str, dict] = {}
     for name in sorted(design.nodes, key=natural):
@@ -37,7 +37,7 @@ def inventory(design: Design, ports: dict[str, int], creds: dict | None = None) 
         if name not in ports:
             continue
         host = {"ansible_host": "127.0.0.1", "ansible_port": ports[name]}
-        {"ceos": eos, "linux": linux}.get(nd.platform, other)[name] = host
+        {"ceos": eos, "linux": linux, "sonic": sonic}.get(nd.platform, other)[name] = host
         # known roles use the series' group names (access_switch, wan_router, ...)
         known = BY_ROLE.get(nd.role)
         roles.setdefault(known.group if known else group_name(nd.role), {})[name] = None
@@ -57,6 +57,18 @@ def inventory(design: Design, ports: dict[str, int], creds: dict | None = None) 
                 "ansible_become": True,
                 "ansible_become_method": "enable",
                 "ansible_host_key_checking": False,
+            },
+        }
+    if sonic:
+        # SONiC is Debian underneath: plain SSH with the admin login; sudo for config changes
+        children["sonic"] = {
+            "hosts": sonic,
+            "vars": {
+                "ansible_user": creds["username"],
+                "ansible_password": creds["password"],
+                "ansible_become": True,
+                "ansible_become_password": creds["password"],
+                "ansible_ssh_common_args": "-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null",
             },
         }
     if linux:

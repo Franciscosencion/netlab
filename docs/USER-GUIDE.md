@@ -28,7 +28,7 @@ The theme picker (top right) switches between Light, Charcoal and Dark brown.
 
 | Action | How |
 | --- | --- |
-| Add a device | Arista cEOS / Cisco XRd / Linux host buttons |
+| Add a device | Arista cEOS / SONiC / Cisco XRd / Linux host buttons |
 | Cable two devices | **Connect**, then click two devices (two clicks per cable; press Connect again to stop). The next free port on each side is used; change it in the side panel. |
 | Select | Click. Add or remove with Shift-click or Ctrl-click. Drag a box on empty canvas. Ctrl+A selects all. Escape clears. |
 | Move | Drag a device; every selected device moves with it |
@@ -226,13 +226,13 @@ links:
 
 | Field | Meaning |
 | --- | --- |
-| `platform` | `ceos`, `xrd` (drawn and deployed, configs not generated yet) or `linux` |
+| `platform` | `ceos`, `sonic` (SONiC-VM, bare mode only for now), `xrd` (drawn and deployed, configs not generated yet) or `linux` |
 | `role` | Joins the design to the intent. Switch roles must appear in `pools.asn`. |
 | `image` | Overrides the platform default for this device |
 | `internet` | Default `false`. See [Internet access](#internet-access). |
 | `mlag` | Default `false`. Data center leaf in an MLAG pair. See [MLAG leaf pairs](#mlag-leaf-pairs). |
 | `ui` | Canvas position, written by the UI |
-| `links` | `node:interface` pairs, containerlab names (`eth1` on cEOS and Linux, `Gi0-0-0-0` on XRd). Each port can carry one link. |
+| `links` | `node:interface` pairs, containerlab names (`eth1` on cEOS, SONiC and Linux, `Gi0-0-0-0` on XRd). Each port can carry one link. |
 
 ## Intent reference (`intent.yaml`)
 
@@ -416,6 +416,24 @@ All allocation is deterministic: the same files always give the same addresses.
 
 Allocations are recomputed on every render. Adding a device can shift addresses of devices that
 sort after it.
+
+## SONiC
+
+SONiC nodes run community SONiC as a VM inside the container (containerlab kind `sonic-vm`,
+built with srl-labs/vrnetlab). For now they deploy in **bare mode** only: SONiC boots its own
+default configuration, with management and SSH, login `admin`/`admin`, and you configure the rest
+by hand. That is the way to learn its CLI (`show interfaces status`, `config ...`, `vtysh` for
+FRR) and its `config_db.json` before netlab renders it from intent.
+
+| Item | Value |
+| --- | --- |
+| Image | `kind-registry:5000/sonic-vm:latest`, built with `scripts/build-sonic-image.sh` (docs/INSTALL.md) |
+| Ports | `eth1` = Ethernet0, `eth2` = Ethernet4, `eth3` = Ethernet8 (steps of 4) |
+| Access | SSH only (Lab tab, SSH access): the web terminal cannot reach a VM inside its container. Boot takes a minute or two |
+| Ansible | group `sonic`, SSH with admin/admin and sudo |
+| Resources | 2 vCPU and 4 GB inside the VM; the cluster reserves 500m and 4Gi per SONiC pod |
+
+Example: `examples/sonic1`, two SONiC leaves under a cEOS spine with a host on each leaf.
 
 ## Linux hosts
 

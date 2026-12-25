@@ -16,7 +16,7 @@ Linux hosts on Kubernetes, with terminals and SSH to every device.
 
 | Area | Supported |
 | --- | --- |
-| Devices | Arista cEOS (configs generated), Linux hosts; Cisco XRd can be drawn and deployed, configs come later |
+| Devices | Arista cEOS (configs generated), Linux hosts; SONiC (VM, bare mode) and Cisco XRd can be drawn and deployed, configs come later |
 | Data center | eBGP underlay with ECMP; overlay none (routed host ports) or EVPN-VXLAN: tenant VRFs, VLAN/VNI, anycast gateway, symmetric IRB, spines as route servers |
 | Hosts | Single-homed, or multihomed to two or more leaves as an all-active EVPN Ethernet Segment with LACP |
 | Branch | Medium branch of the Network Infrastructure Design series: VLANs in VRFs, VRRP gateways, rapid-pvst, phone-trunk user ports; identical to the series' Ansible output |
@@ -69,9 +69,10 @@ examples/          phase0 (routed), evpn1 (EVPN-VXLAN), evpnmh (EVPN multihoming
                    evpnmix (MLAG and EVPN multihoming in one fabric),
                    evpnmcast (Layer 2 EVPN multicast),
                    evpnmcastmix (multicast on an MLAG pair and an Ethernet Segment),
-                   evpnoism (Layer 3 EVPN multicast, OISM)
+                   evpnoism (Layer 3 EVPN multicast, OISM),
+                   sonic1 (SONiC leaves under a cEOS spine, bare mode)
 labs/reference/    hand-written reference labs and their check scripts
-scripts/           install-tools.sh, c9s-cluster.sh, lab-check.sh
+scripts/           install-tools.sh, c9s-cluster.sh, build-host-image.sh, build-sonic-image.sh, lab-check.sh
 tests/             pytest suite, golden configs, browser checks (tests/ui)
 docs/              documentation
 ```

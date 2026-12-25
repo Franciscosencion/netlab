@@ -26,7 +26,7 @@ class PlatformDefaults(Strict):
 
 
 class NodeDef(Strict):
-    platform: Literal["ceos", "xrd", "linux"]
+    platform: Literal["ceos", "sonic", "xrd", "linux"]
     role: str
     image: str | None = None
     internet: bool = False  # reach public addresses through the management network

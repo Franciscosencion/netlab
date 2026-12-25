@@ -275,6 +275,37 @@ Open **http://localhost:8080** in a Windows browser (WSL forwards localhost).
 `netlab serve --fake-runtime` runs the whole UI without deploying anything, which is handy for
 trying designs on a machine without the cluster.
 
+## Optional: SONiC nodes
+
+SONiC runs as a VM inside its container (vrnetlab), so the cluster needs KVM.
+
+**1. Check KVM.** In Ubuntu, and inside the kind node:
+
+```bash
+ls -l /dev/kvm                                    # must exist (crw-rw---- root kvm)
+docker exec c9s-control-plane ls -l /dev/kvm      # the kind node must see it too
+```
+
+If `/dev/kvm` is missing in Ubuntu, nested virtualization is off: add `nestedVirtualization=true`
+under `[wsl2]` in `C:\Users\<you>\.wslconfig`, then `wsl --shutdown` and reopen Ubuntu (Windows 11
+only; virtualization must be enabled in the BIOS). If it is missing only in the kind node, recreate
+the cluster (`kind delete cluster --name c9s`, then `bash scripts/c9s-cluster.sh`).
+
+**2. Download a SONiC image.** From the SONiC Azure pipeline (linked from
+https://containerlab.dev/manual/kinds/sonic-vm/), pick a release branch build such as 202505 for the
+`vs` platform, and download `sonic-vs.img.gz` (about 1 GB) into `~/images`.
+
+**3. Build and push it:**
+
+```bash
+bash scripts/build-sonic-image.sh ~/images/sonic-vs.img.gz 202505
+```
+
+This clones srl-labs/vrnetlab, builds the VM container with `make`, and pushes it as
+`kind-registry:5000/sonic-vm:202505` and `:latest`. Re-run `bash scripts/c9s-cluster.sh` once, so
+the cluster reserves 4 GB per SONiC pod. Then create a lab from the **sonic1** example and deploy it
+in bare mode.
+
 ## 10. SSH from Windows
 
 On the **Lab** tab, **Turn on SSH access**. Each device gets a port on localhost (22001, 22002,

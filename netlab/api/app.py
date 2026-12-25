@@ -250,7 +250,7 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
     @handle
     async def platforms(request: Request):
         return JSONResponse({
-            k: {"kind": p.clab_kind, "image": p.default_image, "switch": p.is_switch,
+            k: {"kind": p.clab_kind, "image": p.default_image, "switch": p.is_switch, "vm": p.vm,
                 "iface_pattern": p.iface_pattern, "rendered": p.templates is not None or not p.is_switch}
             for k, p in PLATFORMS.items()
         })
@@ -480,7 +480,11 @@ def create_app(home: Path | None = None, fake_runtime: bool = False) -> Starlett
         meta = _deployed(store, name)
         if not meta:
             return await fail("the lab is not deployed")
-        is_switch = PLATFORMS[design.nodes[node].platform].is_switch
+        plat = PLATFORMS[design.nodes[node].platform]
+        if plat.vm and meta["runtime"] != "fake":
+            return await fail(f"{node} runs {plat.name} as a VM: open it over SSH (Lab tab, SSH access, "
+                              "login admin/admin), then 'show interfaces status' or 'vtysh'")
+        is_switch = plat.is_switch
         try:
             argv = await terminal_argv(meta["runtime"], name, node, is_switch)
         except TerminalError as e:

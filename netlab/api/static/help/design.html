@@ -38,6 +38,7 @@ with <b>Configuration: None</b> on the Lab tab, to configure by hand or with Ans
 <table class="help-table">
 <tbody>
 <tr><td><b>Arista cEOS</b></td><td>Switches and routers. netlab generates their configs from the intent.</td></tr>
+<tr><td><b>SONiC</b></td><td>Community SONiC as a VM (containerlab kind sonic-vm, built with <code>scripts/build-sonic-image.sh</code>). Deploys in bare mode: it boots SONiC's own default config with SSH, login admin/admin, and you configure it by hand. Ports: eth1 is Ethernet0, eth2 Ethernet4, eth3 Ethernet8. Open it over SSH; the terminal tab cannot reach a VM. Configs from intent come later.</td></tr>
 <tr><td><b>Cisco XRd</b></td><td>Can be drawn and deployed; configs from intent come later.</td></tr>
 <tr><td><b>Linux host</b></td><td>An endpoint for testing: ping, traceroute, iperf.</td></tr>
 </tbody>

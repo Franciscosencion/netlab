@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.27.0
+- New platform **SONiC** (containerlab kind `sonic-vm`, community SONiC as a VM built with
+  srl-labs/vrnetlab). Bare mode for now: it boots SONiC's default config with SSH (admin/admin);
+  configs from intent come later. Ports map eth1 to Ethernet0, eth2 to Ethernet4 and so on. A
+  SONiC button on the Design tab, an Ansible group `sonic`, and a clear message that the web
+  terminal cannot reach a VM (use SSH).
+- `scripts/build-sonic-image.sh` builds the image from `sonic-vs.img.gz` and pushes it to the kind
+  registry; `c9s-cluster.sh` reserves 500m CPU and 4Gi per SONiC pod.
+- New design-only example `sonic1`: two SONiC leaves under a cEOS spine.
+
 ## 0.26.2
 - A Clabernetes deploy with no Kubernetes config for the user stops with a message that says to
   run `scripts/c9s-cluster.sh` (or `kind export kubeconfig --name c9s`), instead of containerlab's

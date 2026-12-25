@@ -5,8 +5,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const SVGNS = "http://www.w3.org/2000/svg";
 const NODE_W = 140, NODE_H = 54;
-const PLATFORM_LABEL = { ceos: "cEOS", xrd: "XRd", linux: "Linux" };
-const DEFAULT_ROLE = { ceos: "leaf", xrd: "pe", linux: "host" };
+const PLATFORM_LABEL = { ceos: "cEOS", sonic: "SONiC", xrd: "XRd", linux: "Linux" };
+const DEFAULT_ROLE = { ceos: "leaf", sonic: "leaf", xrd: "pe", linux: "host" };
 const ROLE_PREFIX = { host: "h" };
 
 let designFitted = false, topoFitted = false;
